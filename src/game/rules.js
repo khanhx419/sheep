@@ -19,6 +19,25 @@ export function farmAnimals(state) {
 }
 export function visibleHerdCount(state) { return farmAnimals(state).length; }
 
+export function dailyFarmTasks(state) {
+  if (state.phase !== 'day') return [];
+  const { farm, flock, inventory } = state;
+  const rainy = farm.weather === 'rainy';
+  const fed = flock.every(sheep => (sheep.hunger ?? 100) >= 70);
+  const built = farm.upgradedDay === state.day;
+  const maxed = farm.fenceLevel >= 3 && farm.expansion >= 2 && farm.roof;
+  const tasks = [
+    { id: 'feed', label: rainy ? 'Cho đàn ăn cỏ khô' : 'Mở cổng cho đàn gặm cỏ', done: fed && (rainy || farm.pastureOpen || farm.grazedDay === state.day) },
+    { id: 'build', label: maxed && !built ? 'Đã nâng cấp hết công trình' : 'Nâng cấp một công trình', done: built || maxed },
+  ];
+  if (!rainy) tasks.push({
+    id: 'hay', label: `Cắt cỏ ở bãi phía đông · ${farm.grassCut}/2 luống`,
+    done: farm.grassCut >= 2 || inventory.hay >= 12,
+    detail: inventory.hay >= 12 && farm.grassCut < 2 ? 'Kho cỏ đã đầy' : null,
+  });
+  return tasks;
+}
+
 function sheepEntity(id, age, day, penId = 0) { return { id, age, bornDay: day, penId, isSheared: false, hunger: 100, hp: 100 }; }
 function projection(state) {
   state = { ...state, magic: { lastWeighedDay: 0, sequence: 0, ritual: null, ...state.magic } };
@@ -124,7 +143,8 @@ function reduce(state, action) {
     case 'GRAZE': {
       if (state.phase !== 'day' || !state.farm.pastureOpen || state.farm.weather === 'rainy') return state;
       const flock = state.flock.map(s => ({ ...s, hunger: Math.min(100, (s.hunger ?? 100) + 4) }));
-      return { ...state, flock, farm: { ...state.farm, fed: flock.every(s => s.hunger >= 70) } };
+      const fed = flock.every(s => s.hunger >= 70);
+      return { ...state, flock, farm: { ...state.farm, fed, grazedDay: fed ? state.day : state.farm.grazedDay } };
     }
     case 'UPGRADE_FARM': {
       if (state.phase !== 'day' || state.farm.upgradedDay === state.day) return state;
@@ -137,7 +157,15 @@ function reduce(state, action) {
     }
     case 'PASTURE':
       if (state.phase !== 'day') return state;
-      return { ...state, farm: { ...state.farm, pastureOpen: !state.farm.pastureOpen }, report: state.farm.pastureOpen ? 'Đã gọi đàn cừu về chuồng.' : 'Đã mở cổng. Cừu ra bãi cỏ phía tây chuồng; chiều sẽ tự trở về.' };
+      return {
+        ...state,
+        farm: {
+          ...state.farm,
+          pastureOpen: !state.farm.pastureOpen,
+          grazedDay: !state.farm.pastureOpen && state.farm.weather !== 'rainy' && state.flock.every(s => (s.hunger ?? 100) >= 70) ? state.day : state.farm.grazedDay,
+        },
+        report: state.farm.pastureOpen ? 'Đã gọi đàn cừu về chuồng.' : 'Đã mở cổng. Cừu ra bãi cỏ phía tây chuồng; chiều sẽ tự trở về.',
+      };
     case 'CUT_GRASS':
       if (state.phase !== 'day' || state.farm.weather === 'rainy' || state.farm.grassCut >= 2 || state.inventory.hay >= 12 || state.farm.cutPatches.includes(action.patch) || !inMeadowPatch(action.position, action.patch)) return state;
       return { ...state, farm: { ...state.farm, cutPatches: [...state.farm.cutPatches, action.patch] }, inventory: { ...state.inventory, hay: Math.min(12, state.inventory.hay + 2) }, report: 'Đã cắt và phơi một luống cỏ: +2 bó vào kho. Cỏ mọc lại vào sáng mai.' };

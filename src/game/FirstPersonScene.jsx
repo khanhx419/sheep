@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as T from 'three';
 import { createModelKit } from './worldModels.js';
 import { createAtmosphere } from './worldAtmosphere.js';
-import { canStand, movePlayer, movementVector, interactionTarget, gameKey, imeInterruptsGame, releaseGameKey, residentSlot, safeSpawn, DIVIDER_WALLS, WALLS, OUTDOOR_WALLS, DOG_SEAT, MEADOW_PATCHES, inMeadowPatch, outdoorWallsFor, SHOP_FOOTPRINT } from './worldMath.js';
+import { canStand, movePlayer, movementVector, interactionTarget, gameKey, imeInterruptsGame, releaseGameKey, farmSheepSlot, safeSpawn, penWalls, OUTDOOR_WALLS, DOG_SEAT, MEADOW_PATCHES, inMeadowPatch, outdoorWallsFor, SHOP_FOOTPRINT } from './worldMath.js';
 import { Icon } from './ui.jsx';
 import { sound, unlockAudio } from './audio.js';
 import { animateFarmSheep, animateFarmDog } from './farmAnimation.js';
@@ -55,7 +55,7 @@ export default function FirstPersonScene({ animals, night, difficulty = 'normal'
     const world = { camera, animalMap, keys, torchOn: true, yaw: 0, pitch: -0.12, active: false, dragging: false, touchForward: 0, touchStrafe: 0, lastTarget: null, inspection: null };
     engine.current = world;
     const shopVisible = () => !!props.current.merchantPresent && !props.current.night;
-    const walls = () => [...WALLS, ...outdoorWallsFor(shopVisible()), { x: 0, z: -5.425 - (props.current.farm.expansion || 0) * 2.2375, w: 16, d: .16 }];
+    const walls = () => [...penWalls(props.current.farm.expansion), ...outdoorWallsFor(shopVisible())];
     const npcWalls = () => props.current.merchantPresent && !props.current.night ? [{ x: -4, z: 12.2, w: 1.6, d: 1.6 }] : [];
     function cancelHarvest() { if (world.harvest) { world.harvest = null; setHarvesting(null); } }
     function clearInput() { keys.clear(); world.dragging = false; world.touchForward = 0; world.touchStrafe = 0; cancelHarvest(); }
@@ -229,10 +229,8 @@ export default function FirstPersonScene({ animals, night, difficulty = 'normal'
       clerk.userData.arms.forEach((arm, i) => { arm.rotation.set(greeting && i === 1 ? .2 : Math.sin(visualTime * 1.3 + i) * .025, 0, greeting && i === 1 ? -2.35 + Math.sin(visualTime * 8) * .18 : (i ? -.12 : .12)); });
       meta.shop.userData.awning.forEach((flap, i) => { flap.rotation.x = Math.sin(visualTime * 1.9 + i * .55) * (current.farm.weather === 'rainy' ? .14 : .06); });
       for (let i = 0; i < barnLanterns.length; i++) barnLanterns[i].intensity = (current.night ? 7 : 2.5) * (1 + Math.sin(visualTime * 3.7 + i * 2) * .045 + Math.sin(visualTime * 8.1 + i) * .02);
-      meta.roofPatch.visible = !!current.farm.roof; meta.divider.visible = false;
-      scene.userData.barnShell.visible = current.farm.fenceLevel >= 2;
-      scene.userData.roofCover.visible = !!current.farm.roof;
-      meta.fenceStages.forEach((fence, level) => { fence.visible = level === (current.farm.fenceLevel || 0); fence.scale.z = .75 + (current.farm.expansion || 0) * .125; fence.position.z = 8 * (1 - fence.scale.z); });
+      meta.divider.visible = false;
+      meta.updatePen(current.farm);
       meta.merchant.visible = !!current.merchantPresent && !current.night;
       meta.shop.visible = shopVisible(); scene.userData.shopCrates.visible = shopVisible();
       meta.merchant.userData.head.position.y = 1.8 + Math.sin(visualTime * 1.6) * .009;
@@ -261,31 +259,19 @@ export default function FirstPersonScene({ animals, night, difficulty = 'normal'
       sun.intensity = T.MathUtils.lerp(2.5, .8, nightBlend) * (1 - rainBlend * .4);
       rim.intensity = T.MathUtils.lerp(.35, .9, nightBlend);
       const ids = new Set(current.animals.map(a => a.id));
-      if (current.animals.length > 10) world.dense = true;
       const outside = !current.night && current.farm.pastureOpen;
       const layout = outside ? 'pasture' : `shared-${current.farm.expansion || 0}`;
       if (world.layout !== layout || world.resetPopulation) { for (const object of animalMap.values()) scene.remove(object); animalMap.clear(); world.layout = layout; world.resetPopulation = false; }
       populationChanged = false;
       for (const [id, object] of animalMap) if (!ids.has(id)) { scene.remove(object); animalMap.delete(id); }
-      const penIndexes = [0, 0];
       current.animals.forEach((animal, index) => {
-        const p = animal.penId || 0, localIndex = penIndexes[p]++;
-        const visualKey = `${animal.age}-${animal.isSheared}-${animal.type}-${animal.hidden}-${animal.tell}-${current.farm.divided}-${current.difficulty}`;
+        const visualKey = `${animal.age}-${animal.isSheared}-${animal.type}-${animal.hidden}-${animal.tell}-${current.difficulty}`;
         const previous = animalMap.get(animal.id);
         if (previous?.userData.visualKey === visualKey) { previous.userData.animal = animal; return; }
         if (previous) { scene.remove(previous); animalMap.delete(animal.id); }
-        const capacity = current.farm.divided ? 18 : world.dense ? 25 : 10;
-        const preferred = current.farm.divided ? localIndex : index;
-        let slot = previous ? [previous.position.x, previous.position.z] : null;
-        if (!slot) for (const candidateIndex of [preferred, ...Array.from({ length: capacity }, (_, i) => i)]) {
-          const candidate = residentSlot(candidateIndex % capacity, p, !!current.farm.divided, world.dense ? 25 : 10);
-          if ([...animalMap.values()].every(o => Math.hypot(o.position.x - candidate[0], o.position.z - candidate[1]) > 1.6)) { slot = candidate; break; }
-        }
-        slot ||= residentSlot(preferred % capacity, p, !!current.farm.divided, world.dense ? 25 : 10);
-        if (!outside) { const rows = Math.ceil(current.animals.length / 4), step = Math.min(2.65, (8.4 + (current.farm.expansion || 0) * 2.2375) / Math.max(1, rows - 1)); slot = [[-4.5, -1.5, 1.5, 4.5][index % 4], 4.2 - Math.floor(index / 4) * step]; }
-        if (outside) slot = [-18 + index % 4 * 1.9, -6 + Math.floor(index / 4) * 2.2];
+        const slot = previous ? [previous.position.x, previous.position.z] : farmSheepSlot(index, current.animals.length, outside, current.farm.expansion);
         const object = kit.sheep(animal, index, current.difficulty);
-        object.userData.visualKey = visualKey; object.userData.divided = current.farm.divided;
+        object.userData.visualKey = visualKey;
         object.position.set(slot[0], 0, slot[1]); object.userData.animal = animal;
         animalMap.set(animal.id, object); scene.add(object); populationChanged = true;
       });

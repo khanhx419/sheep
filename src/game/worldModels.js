@@ -1,7 +1,7 @@
 import { translate, subscribeLanguage } from './i18n.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { WALLS, DOG_HOME } from './worldMath.js';
+import { WALLS, DOG_HOME, penFloorTransform } from './worldMath.js';
 import { landscape, farmStall } from './worldLandscape.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createMeadow } from './worldMeadow.js';
@@ -136,12 +136,18 @@ export function createModelKit() {
   }
   function environment(scene) {
     cube(scene, 0x617a59, 0, -0.25, 0, 320, 0.45, 320);
-    cube(scene, 0x897856, 0, -0.015, -1, 16, 0.08, 18);
-    // Irregular boards and inset seams break up the formerly empty floor.
+    const penGround = new T.Group(), penBoards = new T.Group();
+    scene.add(penGround); penGround.add(penBoards);
+    const packedEarth = cube(penGround, 0x827353, 0, -.031, -1, 15.6, .038, 18);
+    cube(penBoards, 0x8b7556, 0, -.018, -1, 15.6, .05, 18);
     for (let row = 0; row < 24; row++) for (const side of [-1, 1]) {
-      cube(scene, [0x8b7556, 0x96805d, 0x816d53][row % 3], side * 4.08, 0.028, -9.5 + row * 0.73, 7.65, 0.035, 0.705);
-      if (row % 3 === 0) for (const x of [-7.2, -0.6, 0.6, 7.2]) ball(scene, 0x594d3e, x, 0.052, -9.5 + row * 0.73, 0.026, 0.006, 0.026);
+      cube(penBoards, row % 3 ? 0x8b7556 : 0x96805d, side * 3.9, .014, -9.625 + row * .75, 7.76, .026, .73);
+      if (row % 3 === 0) for (const x of [-7.2, -0.6, 0.6, 7.2]) ball(penBoards, 0x594d3e, x, .03, -9.625 + row * .75, .026, .006, .026);
     }
+    packedEarth.castShadow = false;
+    bake(penBoards);
+    scene.userData.penGround = penGround;
+    scene.userData.penBoards = penBoards;
     // Broad planks, intentionally simplified like a hand-built cartoon set.
     const barnStart = scene.children.length;
     for (let i = 0; i < 16; i++) {
@@ -218,12 +224,13 @@ export function createModelKit() {
     // Scattered straw and tufted grass use seeded positions, never random per frame.
     for (let i = 0; i < 290; i++) {
       const x = Math.sin(i * 18.13) * 21, z = Math.cos(i * 7.31) * 21;
-      if (Math.abs(x) < 7.8 && z < 7.8 && z > -9.5) { const straw = cube(scene, i % 2 ? 0xc2ae7a : 0xa39062, x, 0.061, z, 0.24 + i % 3 * 0.09, 0.012, 0.025); straw.rotation.y = i; }
+      if (Math.abs(x) < 7.6 && z < 7.8 && z > -9.5) { const straw = cube(penGround, 0xc2ae7a, x, .035, z, 0.24 + i % 3 * 0.09, 0.012, 0.025); straw.rotation.y = i; }
 
     }
     // Bake static set pieces into one mesh per material instead of hundreds
     // of individual draw calls. Dynamic animals remain independently selectable.
     landscape(scene, { cube, ball, cylinder, Group: T.Group });
+    bake(penGround);
     bake(scene.userData.shopCrates);
     bake(scene);
     const countryside = createCountryside(scene), ambience = createFarmAmbience(scene), planting = createFarmPlanting(scene);
@@ -335,7 +342,7 @@ export function createModelKit() {
         const post = cube(fence, level ? 0x96714e : 0x81724e, side * 7.8, .58, z, level ? .18 : .1, level ? 1.3 : 1.05, .15); post.rotation.z = level ? 0 : Math.sin(i * 3) * .13;
         for (let rail = 0; rail < level + 1; rail++) cube(fence, level ? 0xc2a56a : 0x766240, side * 7.8, .35 + rail * .27, z, .1, level ? .11 : .045, 1.48);
       }
-      for (let i = 0; i < 12; i++) { cube(fence, 0x96714e, -7.2 + i * 1.3, .58, -9.9, .12, 1.25, .12); for (let rail = 0; rail < level + 1; rail++) cube(fence, 0xc2a56a, -7.2 + i * 1.3, .35 + rail * .27, -9.9, 1.4, .09, .1); }
+      for (let i = 0; i < 12; i++) { cube(fence, 0x96714e, -7.2 + i * 1.3, .58, -10, .12, 1.25, .12); for (let rail = 0; rail < level + 1; rail++) cube(fence, 0xc2a56a, -7.2 + i * 1.3, .35 + rail * .27, -10, 1.4, .09, .1); }
       for (const side of [-1, 1]) for (let i = 0; i < 4; i++) { cube(fence, 0x96714e, side * (3.6 + i * 1.35), .58, 8, .13, 1.25, .13); for (let rail = 0; rail <= level; rail++) cube(fence, 0xc2a56a, side * (4 + i * 1.15), .35 + rail * .27, 8, 1.2, .09, .1); }
       bake(fence); return fence;
     });
@@ -394,7 +401,19 @@ export function createModelKit() {
       const material = new T.MeshStandardMaterial({ map: texture, roughness: .9 }); materials.add(material); charmCard.material = material;
     }
     merchant.userData = { head: merchantHead, lantern, glow, scaleBeam }; bake(merchant); bake(merchantHead); bake(lantern); bake(scaleBeam);
-    return { roofPatch, divider, deity, merchant, shop, storage, gates, fenceStages, kennel, meadow };
+    function updatePen({ fenceLevel = 0, expansion = 0, roof = false }, combat = false) {
+      const { scale, offset } = penFloorTransform(expansion);
+      const { barnShell, roofCover, penGround, penBoards } = scene.userData;
+      for (const part of [barnShell, roofCover, roofPatch, penGround, ...fenceStages]) {
+        part.scale.z = scale;
+        part.position.z = offset;
+      }
+      fenceStages.forEach((fence, level) => { fence.visible = level === fenceLevel; });
+      penBoards.visible = fenceLevel >= 2;
+      barnShell.visible = !combat && fenceLevel >= 2;
+      roofPatch.visible = roofCover.visible = !combat && roof;
+    }
+    return { roofPatch, divider, deity, merchant, shop, storage, gates, fenceStages, kennel, meadow, updatePen };
   }
   function doghouse() {
     const home = new T.Group();

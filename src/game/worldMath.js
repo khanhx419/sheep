@@ -55,6 +55,29 @@ export const WALLS = [
   { x: -6.3, z: 12, w: 2.7, d: 2.3 },
   { x: 6.3, z: 12, w: 2.7, d: 2.3 },
 ];
+const PEN_GATE_Z = 8;
+const PEN_BACK_Z = -10;
+export function penDepthScale(expansion = 0) { return .75 + expansion * .125; }
+export function penWalls(expansion = 0) {
+  const scale = penDepthScale(expansion);
+  return WALLS.map((wall, index) => index < 5
+    ? { ...wall, z: PEN_GATE_Z + (wall.z - PEN_GATE_Z) * scale, d: wall.d * scale }
+    : wall);
+}
+export function penFloorTransform(expansion = 0) {
+  const scale = penDepthScale(expansion);
+  return { scale, offset: PEN_GATE_Z * (1 - scale) };
+}
+export function farmSheepSlot(index, total, outside, expansion = 0) {
+  if (outside) {
+    const row = Math.floor(index / 4);
+    return [-20.2 + index % 4 * 3.1 + row % 2 * .75, -8.4 + row * 3.35];
+  }
+  const back = PEN_GATE_Z + (PEN_BACK_Z - PEN_GATE_Z) * penDepthScale(expansion);
+  const rows = Math.ceil(total / 4);
+  const step = Math.min(2.65, (4.2 - back - 1.35) / Math.max(1, rows - 1));
+  return [[-4.5, -1.5, 1.5, 4.5][index % 4], 4.2 - Math.floor(index / 4) * step];
+}
 export const SLOTS = [[-3.8, 2.5], [0, 1.8], [3.8, 2.5], [-3.8, -2], [0, -2.8], [3.8, -2], [-3.5, -6.6], [0, -6.8], [3.5, -6.6], [0, 5]];
 export const DIVIDER_WALLS = [{ x: 0, z: -3.2, w: 0.15, d: 13.4 }, { x: 0, z: 7.4, w: 0.15, d: 1.2 }];
 export function residentSlot(index, penId, divided, total = 10) {

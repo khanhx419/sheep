@@ -26,10 +26,10 @@ export default function PveCombat({ state, dispatch }) {
     try { renderer = new T.WebGLRenderer({ antialias: true }); } catch { setError(true); return; }
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.domElement.setAttribute('aria-label', 'Đấu trường PvE 3D trong chuồng'); host.current.appendChild(renderer.domElement);
-    const scene = new T.Scene(), kit = createModelKit(); kit.environment(scene); scene.userData.barnShell.visible = false; scene.userData.roofCover.visible = false;
-    const set = kit.supplements(scene); set.fenceStages.forEach((f, i) => { f.visible = i === (latest.current.farm.fenceLevel || 0); });
+    const scene = new T.Scene(), kit = createModelKit(); kit.environment(scene);
+    const set = kit.supplements(scene); set.updatePen(latest.current.farm, true);
     scene.userData.shopCrates.visible = false;
-    for (const key of ['roofPatch', 'divider', 'deity', 'merchant', 'shop', 'storage']) set[key].visible = false;
+    for (const key of ['divider', 'deity', 'merchant', 'shop', 'storage']) set[key].visible = false;
     set.gates.forEach(g => { g.rotation.y = g.userData.side * -1.45; });
     const atmosphere = createAtmosphere(scene); scene.fog = new T.FogExp2(0x273f49, .012);
     const camera = new T.OrthographicCamera(-9, 9, 6.8, -6.8, .1, 130); camera.position.set(8, 13, 15); camera.lookAt(0, .4, 0);

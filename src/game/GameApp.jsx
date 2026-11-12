@@ -43,7 +43,7 @@ export default function GameApp() {
         {animal && !busy && <FieldInspection key={animal.id} animal={animal} state={state} dispatch={dispatch} part={part} onPart={setPart} onClose={close} />}
         {state.phase === 'reveal' && <Reveal dispatch={dispatch} wolf={state.residents.find(s => s.id === state.activeId)} />}
         {state.phase === 'combat' && <PveCombat state={state} dispatch={dispatch} />}
-      </FirstPersonScene></div><InGameHUD state={state} night={night} busy={busy || terminal} onSettings={() => open('settings')} />
+      </FirstPersonScene></div><InGameHUD state={state} night={night} busy={busy || terminal} onMenu={selected ? undefined : open} onSettings={() => open('settings')} />
     </main>)}
     {tr(panel === 'shop' && <Modal title="Quầy nông trại" className="camp-menu shop-modal" onClose={close}><FarmDayPhase state={state} dispatch={dispatch} /></Modal>)}
     {tr(panel === 'mystic' && <Modal title="Thương nhân bí ẩn" className="camp-menu charm-modal" onClose={close}><MysticBalance state={state} dispatch={dispatch} /></Modal>)}

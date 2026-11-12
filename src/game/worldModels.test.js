@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import { createModelKit } from './worldModels.js';
+import { canStand, farmSheepSlot, penWalls } from './worldMath.js';
 import { createAtmosphere } from './worldAtmosphere.js';
 import { createMeadow } from './worldMeadow.js';
 import { createCountryside, countrysideHeight } from './worldCountryside.js';
@@ -101,6 +102,30 @@ test('environment can be constructed and disposed without browser globals or dow
   assert.ok(setPieces.reduce((sum, o) => sum + o.geometry.attributes.position.count, 0) > 5000);
   assert.equal(collect(scene, o => o.isPointLight).length, 4);
   assert.ok(collect(scene, o => o.isMesh).every(o => Number.isFinite(o.position.x) && Number.isFinite(o.position.y) && Number.isFinite(o.position.z)));
+  kit.dispose();
+});
+test('pen flooring fits the fence and collision at every expansion, with no planks in the starter pen', () => {
+  const kit = createModelKit(), scene = new T.Scene();
+  kit.environment(scene);
+  const { updatePen } = kit.supplements(scene);
+  for (let expansion = 0; expansion <= 2; expansion++) {
+    updatePen({ expansion, fenceLevel: 0 });
+    assert.equal(scene.userData.penBoards.visible, false);
+    updatePen({ expansion, fenceLevel: 2 });
+    assert.equal(scene.userData.penBoards.visible, true);
+    const bounds = new T.Box3().setFromObject(scene.userData.penGround);
+    const walls = penWalls(expansion);
+    assert.ok(Math.abs(bounds.min.z - walls[2].z) < .001);
+    assert.ok(Math.abs(bounds.max.z - walls[3].z) < .001);
+    assert.ok(canStand(0, walls[2].z - 1, walls), 'the obsolete back wall must not block the yard');
+    assert.ok(!canStand(0, walls[2].z, walls));
+    for (let i = 0; i < 20; i++) {
+      const [x, z] = farmSheepSlot(i, 20, false, expansion);
+      assert.ok(canStand(x, z, walls));
+    }
+  }
+  const pasture = Array.from({ length: 16 }, (_, i) => farmSheepSlot(i, 16, true));
+  assert.ok(pasture.every(([x, z], i) => pasture.slice(i + 1).every(([otherX, otherZ]) => Math.hypot(x - otherX, z - otherZ) >= 3)));
   kit.dispose();
 });
 test('GDD disguises show their species clues, suppress them at full moon, and scale pups', () => {

@@ -1,11 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advanceDawn, gameReducer as reduce, makeResidents, newGame, readSave, SAVE_KEY, dogAvailable, overrun, farmAnimals, visibleHerdCount, nextWeather, merchantAvailable, nextMerchantDay } from './rules.js';
+import { advanceDawn, gameReducer as reduce, makeResidents, newGame, readSave, SAVE_KEY, dogAvailable, overrun, farmAnimals, visibleHerdCount, dailyFarmTasks, nextWeather, merchantAvailable, nextMerchantDay } from './rules.js';
 import { MEADOW_PATCHES } from './worldMath.js';
 import { WOLVES, evolveWolf, spawnWolves, absorbDamage, calculateStrike } from './catalog.js';
 import { PATTERN_REGISTRY } from '../canvas/patterns/AttackPatterns.js';
 import { BulletPool } from '../canvas/BulletPool.js';
 import { CombatEngine } from '../canvas/CombatEngine.js';
+
+test('daily chores follow farm actions and switch to hay feeding on a rainy morning', () => {
+  const completed = state => dailyFarmTasks(state).filter(task => task.done).map(task => task.id);
+  let state = newGame();
+  assert.deepEqual(completed(state), []);
+  state = reduce(reduce(state, { type: 'PASTURE' }), { type: 'PASTURE' });
+  assert.deepEqual(completed(state), ['feed'], 'closing the gate does not undo grazing progress');
+  state = reduce(state, { type: 'UPGRADE_FARM', item: 'fence' });
+  for (let patch = 0; patch < MEADOW_PATCHES.length; patch++) {
+    state = reduce(state, { type: 'CUT_GRASS', patch, position: MEADOW_PATCHES[patch] });
+    assert.equal(completed(state).includes('hay'), patch === 1);
+  }
+  assert.deepEqual(completed(state), ['feed', 'build', 'hay']);
+  state = reduce(state, { type: 'NIGHT', residents: [] });
+  assert.deepEqual(dailyFarmTasks(state), []);
+  state = advanceDawn(state, () => 0);
+  assert.deepEqual(dailyFarmTasks(state).map(task => task.id), ['feed', 'build']);
+  assert.deepEqual(completed(state), []);
+  state = reduce(state, { type: 'FEED' });
+  assert.deepEqual(completed(state), ['feed']);
+});
 
 test('herd presentation counts disguised wolves, hides names and keeps real economy separate', () => {
   let s = newGame(); s.flock = s.flock.slice(0, 7);

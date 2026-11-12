@@ -1,5 +1,16 @@
 .quiet-farm .fp-toolbar,.quiet-farm .fp-bottom,.quiet-farm .fp-world-label{display:none}
 .quiet-farm .hud-status{padding:8px 12px;background:#11261b66}.quiet-farm .hud-title,.quiet-farm .hud-status>small{display:none}.quiet-farm .hud-status>strong{font-size:13px}.quiet-farm .hud-health{margin:7px 0 0}.quiet-farm .hud-wallet{width:auto;gap:14px;right:70px;top:22px}.quiet-farm .hud-wallet>span{font-size:14px}.quiet-farm .hud-money-track{display:none}
+.hud-tasks{position:absolute;left:28px;top:90px;display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid #e4d5ab62;border-radius:7px;background:#172b21e8;color:#fff2d1;font:inherit;font-size:12px;pointer-events:auto;cursor:pointer}
+.hud-tasks:hover,.hud-tasks:focus-visible{background:#2b4938;border-color:#e4d5ab}
+.hud-tasks b{margin-left:4px;color:#c9de9f;font-variant-numeric:tabular-nums}
+.daily-farm-tasks{margin:14px 0;padding:12px 14px;border:1px solid #d7c08a44;border-radius:8px;background:#14281e}
+.daily-farm-tasks h3{margin:0 0 8px;color:#eeddb2;font-size:15px}
+.daily-farm-tasks ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.daily-farm-tasks li{display:flex;align-items:baseline;gap:8px;color:#ece4cd;font-size:13px}
+.daily-farm-tasks li>span{width:16px;flex:none;color:#d4bc80;text-align:center}
+.daily-farm-tasks li[data-done=true]>span,.daily-farm-tasks li small{color:#b4cc9b}
+.daily-farm-tasks li small{display:block;font-size:11px;margin-top:2px}
+@media(max-width:650px){.hud-tasks{left:15px;top:82px}}
 .quiet-settings{position:absolute;right:18px;top:22px;width:34px;height:34px;border:1px solid #d3bb7a44;border-radius:7px;background:#1a3027b0;color:#d9ceb3;pointer-events:auto;font-size:18px}.quiet-farm .fp-interact{bottom:70px;max-width:90vw}.quiet-farm .fp-target{top:calc(50% + 23px)}.quiet-farm .fp-target span{font-size:10px}.quiet-farm .fp-target strong{font-size:12px}
 .shop-modal{height:min(650px,calc(100dvh - 40px));display:flex;flex-direction:column;overflow:hidden!important}.shop-modal .modal-heading{flex-shrink:0}.shop-only{display:flex;flex-direction:column;min-height:0;flex:1}.shop-only .section-heading,.shop-only .shop-tabs{flex-shrink:0}.shop-modal .shop-scroll{height:auto!important;max-height:none!important;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;scrollbar-gutter:stable;align-content:start;grid-auto-rows:minmax(110px,auto)}
 .pve-pause{position:absolute;inset:0;z-index:10;display:grid;place-content:center;gap:25px;background:#0c241cdd;color:#e4d9b6;text-align:center}
