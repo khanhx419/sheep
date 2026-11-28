@@ -1,13 +1,14 @@
 import { translate, subscribeLanguage } from './i18n.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { WALLS, DOG_HOME, penFloorTransform } from './worldMath.js';
+import { WALLS, DOG_HOME, penFloorTransform, OUTDOOR_WALLS } from './worldMath.js';
 import { landscape, farmStall } from './worldLandscape.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createMeadow } from './worldMeadow.js';
 import { createCountryside } from './worldCountryside.js';
 import { createFarmAmbience } from './worldAmbience.js';
 import { createFarmPlanting } from './worldPlanting.js';
+import { addSurfaceDetail, groundMaterial, createGrassTufts } from './worldSurface.js';
 
 // All game-world art is real geometry, so clues remain visible from every side.
 export const SHEEP_CLUE_HINT = .38;
@@ -20,6 +21,7 @@ export function createModelKit() {
     const key = `${color}-${emissive}`;
     if (!colors.has(key)) {
       const m = new T.MeshStandardMaterial({ color, roughness: 0.88, emissive, emissiveIntensity: emissive ? 0.7 : 0 });
+      if (!emissive) addSurfaceDetail(m);
       colors.set(key, m); materials.add(m);
     }
     return colors.get(key);
@@ -148,7 +150,11 @@ export function createModelKit() {
     return group;
   }
   function environment(scene) {
-    cube(scene, 0x617a59, 0, -0.25, 0, 320, 0.45, 320);
+    const ground = groundMaterial(); materials.add(ground);
+    mesh(scene, box, ground, 0, -0.25, 0, 320, 0.45, 320).castShadow = false;
+    const blocked = (x, z) => Math.abs(x) < 8.8 && z > -10.8 && z < 8.8 || Math.abs(x) < 1.8 && z > 7 ||
+      x > 9.6 && x < 18.8 && z > 9.8 && z < 19.2 || OUTDOOR_WALLS.some(w => Math.abs(x - w.x) < w.w / 2 + .5 && Math.abs(z - w.z) < w.d / 2 + .5);
+    const tufts = createGrassTufts(scene, { avoid: blocked }); extraDisposers.push(() => tufts.dispose());
     const penGround = new T.Group(), penBoards = new T.Group();
     scene.add(penGround); penGround.add(penBoards);
     const packedEarth = cube(penGround, 0x827353, 0, -.031, -1, 15.6, .038, 18);

@@ -645,5 +645,16 @@ export const EN = {
   "Lông mọc lại sau {x} ngày": "Wool regrows in {x} days",
   "Cạo lông lấy len · +1 túi": "Shear for wool · +1 bag",
   "Đã cạo lông lấy len. Đêm nay con này trông như cừu đã cạo, dễ lẫn với sói gầy.": "Sheared for wool. Tonight this sheep looks sheared and is easy to confuse with a lean wolf.",
-  "Mực": "Ink"
+  "Mực": "Ink",
+  "Thần lực bộc phát": "Divine surge",
+  "Thần lực bộc phát!": "Divine surge!",
+  "Sói choáng": "Wolf dazed",
+  "Choáng!": "Dazed!",
+  "Đỡ hoàn hảo!": "Perfect block!",
+  "Né!": "Dodged!",
+  " · Thần lực": " · Divine surge",
+  "Thanh choáng: đòn nặng và đỡ hoàn hảo làm đầy": "Stagger bar: heavy hits and perfect blocks fill it",
+  "Đòn {x}/3": "Hit {x}/3",
+  "⚠ Thần lực bộc phát · sói nhanh hơn": "⚠ Divine surge · the wolf is faster",
+  "Sói choáng · Đánh mạnh vào!": "Wolf dazed · Hit hard!"
 };

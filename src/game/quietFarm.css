@@ -49,3 +49,21 @@
 .village-order h3{font-size:11px;color:#e8ce9c}
 .village-order p{font-size:11px;color:#c8d1ba}
 .village-order small{font-size:9px;color:#a9b59f;line-height:1.8}
+
+/* Combat feedback: poise, combo, enrage and floating numbers */
+.pve-enemy>.pve-poise{height:4px;margin:5px 15% 0;background:#1d2420;border-color:#e8d39a22}
+.pve-enemy>.pve-poise i{background:#e8d39a;transition:width .1s}
+.pve-enemy.enraged strong{color:#ff9a7a;text-shadow:0 0 12px #ff4a2e99}
+.pve-enemy.enraged>div:not(.pve-poise) i{background:#d9563f}
+.pve-combo{position:absolute;right:6%;top:42%;font-family:var(--serif);font-size:26px;color:#f0e3c6;text-shadow:0 3px 10px #000a;pointer-events:none;animation:pve-combo-in .18s ease-out}
+.pve-combo.c2{font-size:30px;color:#f6d79a}
+.pve-combo.c3{font-size:36px;color:#ffb15c}
+@keyframes pve-combo-in{from{transform:scale(1.5);opacity:.3}to{transform:none;opacity:1}}
+.pve-pops{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.pve-pop{position:absolute;transform:translate(-50%,-50%);font-weight:700;font-size:20px;color:#fff3dc;text-shadow:0 2px 0 #3a2418,0 0 10px #000a;animation:pve-pop .95s ease-out forwards;white-space:nowrap}
+.pve-pop.crit{font-size:30px;color:#ffc06a}
+.pve-pop.player{color:#ff7b6b;font-size:18px}
+.pve-pop.miss{color:#c9d3c0;font-size:16px}
+.pve-pop.stun{color:#ffe27a;font-size:22px}
+.pve-pop.rage{color:#ff6a4a;font-size:28px}
+@keyframes pve-pop{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-190%) scale(1)}}

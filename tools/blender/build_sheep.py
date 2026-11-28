@@ -34,9 +34,9 @@ def material(name, hexcolor, rough=.85, sheen=0.0):
     return m
 
 M = {
-    'wool': material('Wool', 0xf3e6cb, .95, .6), 'face': material('Face', 0x6f5d53, .8),
+    'wool': material('Wool', 0xf3e6cb, .95, .6), 'face': material('Face', 0x6a554a, .75),
     'muzzle': material('Muzzle', 0xa88c76, .75), 'nose': material('Nose', 0x3e3534, .5),
-    'leg': material('Leg', 0x7d614b, .8), 'hoof': material('Hoof', 0x34302b, .45),
+    'leg': material('Leg', 0x5c4636, .8), 'hoof': material('Hoof', 0x34302b, .45),
     'ear': material('Ear', 0x86705f, .8), 'inner': material('EarInner', 0xd6a598, .7),
     'eyewhite': material('EyeWhite', 0xfff6e6, .25), 'iris': material('Iris', 0x2f3430, .2),
     'shine': material('Shine', 0xffffff, .05),
@@ -72,49 +72,71 @@ def tapered(name, mat, bottom, top, r0, r1, segments=14):
     return obj
 
 # ---------------------------------------------------------------- wool
-mb = bpy.data.metaballs.new('WoolBall'); mb.resolution = .05; mb.render_resolution = .05; mb.threshold = .6
+# Many small curls on an ellipsoid shell read as fleece instead of dough.
+mb = bpy.data.metaballs.new('WoolBall'); mb.resolution = .032; mb.render_resolution = .032; mb.threshold = .6
 wool_obj = link(bpy.data.objects.new('Wool', mb))
-def puff(x, y, z, r, kind='BALL', size=None, stiff=2.0):
-    e = mb.elements.new(type=kind); e.co = (x, y, z); e.radius = r; e.stiffness = stiff
-    if size: e.size_x, e.size_y, e.size_z = size
-body = mb.elements.new(type='ELLIPSOID'); body.co = (0, .02, .93); body.radius = .62; body.size_x, body.size_y, body.size_z = .78, 1.15, .78
-for row, (ring_r, z) in enumerate([(.52, .58), (.68, .84), (.62, 1.1), (.4, 1.3)]):
-    for j in range(11):
-        a = j / 11 * math.tau + row * .37
-        puff(math.cos(a) * ring_r, math.sin(a) * ring_r * 1.3, z + math.sin(j * 2.3) * .03, .34 + math.sin(j * 7 + row) * .03)
-puff(0, -.52, 1.12, .34)               # neck ruff, fills the head joint
-puff(0, -.72, 1.55, .2); puff(-.1, -.66, 1.5, .17); puff(.1, -.66, 1.5, .17)  # topknot
-puff(0, .98, 1.02, .24)                # tail tuft
+def puff(x, y, z, r, stiff=2.4):
+    e = mb.elements.new(type='BALL'); e.co = (x, y, z); e.radius = r; e.stiffness = stiff
+CORE = Vector((0, .04, .95)); AX = Vector((.5, .74, .46))
+core = mb.elements.new(type='ELLIPSOID'); core.co = CORE; core.radius = .5; core.size_x, core.size_y, core.size_z = AX.x * 1.2, AX.y * 1.2, AX.z * 1.2
+N = 190; golden = math.pi * (3 - math.sqrt(5))
+for i in range(N):
+    zc = 1 - 2 * (i + .5) / N; r = math.sqrt(1 - zc * zc); a = i * golden
+    d = Vector((math.cos(a) * r, math.sin(a) * r, zc))
+    p = CORE + Vector((d.x * AX.x, d.y * AX.y, d.z * AX.z))
+    puff(p.x, p.y, p.z, .19 + .035 * math.sin(i * 12.9898), 3.2)
+for x in (.34, -.34):                          # fleece "trousers" over the hips/shoulders
+    for y in (-.46, .46): puff(x, y, .56, .21)
+puff(0, -.6, 1.1, .3); puff(.16, -.55, 1.22, .2); puff(-.16, -.55, 1.22, .2)          # neck ruff
+for i, (x, y, z, r) in enumerate([(0, -.78, 1.56, .14), (.11, -.73, 1.53, .12), (-.11, -.73, 1.53, .12), (.05, -.85, 1.5, .1), (-.05, -.85, 1.5, .1), (0, -.68, 1.6, .12)]):
+    puff(x, y, z, r, 2.8)                       # curly topknot
+puff(0, .86, 1.0, .19, 2.8); puff(0, .95, .9, .13, 2.8)                                # tail
 wool = bake_mesh(wool_obj)
-dec = wool.modifiers.new('dec', 'DECIMATE'); dec.ratio = .45
-tex = bpy.data.textures.new('fluff', 'CLOUDS'); tex.noise_scale = .09; tex.noise_depth = 2
-disp = wool.modifiers.new('fluff', 'DISPLACE'); disp.texture = tex; disp.strength = .045; disp.mid_level = .5
+dec = wool.modifiers.new('dec', 'DECIMATE'); dec.ratio = .3
 wool = bake_mesh(wool)
-wool.data.materials.clear(); wool.data.materials.append(M['wool'])
+# Fake ambient occlusion in vertex colours: curl tops bright, crevices darker.
+wc = [(0xf3e9d2 >> s & 255) / 255 for s in (16, 8, 0)]
+wc = [x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in wc]
+attr = wool.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
+for v in wool.data.vertices:
+    q = wool.matrix_world @ v.co - CORE
+    rn = math.sqrt((q.x / AX.x) ** 2 + (q.y / AX.y) ** 2 + (q.z / AX.z) ** 2)
+    t = max(0, min(1, (rn - 1.02) / .3)); ao = .5 + .5 * t * t * (3 - 2 * t)
+    ao *= .9 + .1 * max(0, min(1, (q.z + .4) / .8))   # belly a touch darker
+    attr.data[v.index].color = (wc[0] * ao, wc[1] * ao, wc[2] * ao, 1)
+wm = bpy.data.materials.new('Wool'); wm.use_nodes = True
+nodes = wm.node_tree.nodes; bsdf = nodes['Principled BSDF']; ca = nodes.new('ShaderNodeVertexColor'); ca.layer_name = 'Col'
+wm.node_tree.links.new(ca.outputs['Color'], bsdf.inputs['Base Color']); bsdf.inputs['Roughness'].default_value = .95
+if 'Sheen Weight' in bsdf.inputs: bsdf.inputs['Sheen Weight'].default_value = .8
+wool.data.materials.clear(); wool.data.materials.append(wm)
 for p in wool.data.polygons: p.use_smooth = True
 
 # ---------------------------------------------------------------- head
-HEAD = Vector((0, -.8, 1.28))
+HEAD = Vector((0, -.86, 1.3))
 parts = {'head': [], 'ear.L': [], 'ear.R': []}
 def head_part(obj, group='head'): parts[group].append(obj); return obj
-head_part(ellipsoid('Skull', M['face'], HEAD, (.3, .4, .33), rot=(math.radians(-18), 0, 0)))
-head_part(ellipsoid('Muzzle', M['muzzle'], HEAD + Vector((0, -.27, -.15)), (.23, .2, .17)))
-head_part(ellipsoid('Nose', M['nose'], HEAD + Vector((0, -.45, -.07)), (.08, .05, .055)))
-head_part(ellipsoid('Mouth', M['nose'], HEAD + Vector((0, -.43, -.23)), (.06, .02, .012), 12, 8))
+tilt = math.radians(-24)
+head_part(ellipsoid('Skull', M['face'], HEAD, (.25, .4, .27), 28, 18, rot=(tilt, 0, 0)))
+head_part(ellipsoid('Cheeks', M['face'], HEAD + Vector((0, -.12, -.06)), (.27, .22, .21), 24, 16))
+head_part(ellipsoid('Muzzle', M['muzzle'], HEAD + Vector((0, -.33, -.15)), (.19, .17, .15), 24, 16))
+for side in (-1, 1):
+    head_part(ellipsoid('Nostril', M['nose'], HEAD + Vector((side * .055, -.48, -.1)), (.032, .018, .022), 12, 8, rot=(0, 0, side * .5)))
+head_part(ellipsoid('Mouth', M['nose'], HEAD + Vector((0, -.45, -.235)), (.07, .02, .01), 12, 8))
 for side, tag in ((-1, 'R'), (1, 'L')):
-    ex = side * .17
-    head_part(ellipsoid('EyeWhite' + tag, M['eyewhite'], HEAD + Vector((ex, -.27, .08)), (.11, .085, .135)))
-    head_part(ellipsoid('Iris' + tag, M['iris'], HEAD + Vector((ex * 1.04, -.34, .07)), (.065, .03, .085)))
-    head_part(ellipsoid('Shine' + tag, M['shine'], HEAD + Vector((ex * 1.04 - .02, -.37, .11)), (.02, .01, .02), 10, 6))
-    ear = ellipsoid('Ear' + tag, M['ear'], HEAD + Vector((side * .42, -.02, .1)), (.24, .09, .1), rot=(0, side * .35, 0))
-    inner = ellipsoid('EarIn' + tag, M['inner'], HEAD + Vector((side * .44, -.075, .1)), (.17, .035, .06), rot=(0, side * .35, 0))
+    eye = HEAD + Vector((side * .175, -.2, .05))
+    head_part(ellipsoid('Eye' + tag, M['iris'], eye, (.062, .05, .07), 18, 12))
+    head_part(ellipsoid('Shine' + tag, M['shine'], eye + Vector((side * .01 - .012, -.045, .03)), (.016, .008, .016), 10, 6))
+    # Heavy upper lid gives the calm, sleepy sheep expression.
+    head_part(ellipsoid('Lid' + tag, M['face'], eye + Vector((0, -.004, .035)), (.072, .058, .045), 18, 12, rot=(math.radians(-12), 0, side * -.2)))
+    ear = ellipsoid('Ear' + tag, M['ear'], HEAD + Vector((side * .36, .02, .07)), (.21, .075, .085), 20, 12, rot=(math.radians(10), side * .55, side * -.25))
+    inner = ellipsoid('EarIn' + tag, M['inner'], HEAD + Vector((side * .37, -.025, .065)), (.15, .03, .05), 16, 10, rot=(math.radians(10), side * .55, side * -.25))
     parts['ear.' + tag] += [ear, inner]
 
 # ---------------------------------------------------------------- legs
-LEGS = {'leg.FL': (.36, -.5), 'leg.FR': (-.36, -.5), 'leg.BL': (.36, .5), 'leg.BR': (-.36, .5)}
+LEGS = {'leg.FL': (.33, -.46), 'leg.FR': (-.33, -.46), 'leg.BL': (.33, .46), 'leg.BR': (-.33, .46)}
 for bone, (x, y) in LEGS.items():
-    parts[bone] = [tapered('Shin' + bone, M['leg'], (x, y, .1), (x, y, .62), .085, .105),
-                   ellipsoid('Hoof' + bone, M['hoof'], (x, y - .03, .07), (.12, .14, .08))]
+    parts[bone] = [tapered('Shin' + bone, M['leg'], (x, y, .1), (x, y, .6), .062, .08),
+                   ellipsoid('Hoof' + bone, M['hoof'], (x, y - .015, .065), (.085, .1, .07), 16, 10)]
 
 # ---------------------------------------------------------------- armature
 arm_data = bpy.data.armatures.new('SheepRig'); rig = link(bpy.data.objects.new('SheepRig', arm_data))
@@ -237,16 +259,20 @@ print('EXPORTED', OUT, 'verts', len(sheep.data.vertices), 'tris', sum(len(p.vert
 if PREVIEW:
     import numpy as np
     world = bpy.data.worlds.new('W'); scene.world = world; world.use_nodes = True
-    world.node_tree.nodes['Background'].inputs['Color'].default_value = (.55, .62, .5, 1)
-    world.node_tree.nodes['Background'].inputs['Strength'].default_value = .7
-    sun = link(bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN'))); sun.data.energy = 3.5
-    sun.rotation_euler = (math.radians(50), 0, math.radians(35))
+    world.node_tree.nodes['Background'].inputs['Color'].default_value = (.42, .55, .72, 1)
+    world.node_tree.nodes['Background'].inputs['Strength'].default_value = .9
+    sun = link(bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN'))); sun.data.energy = 4.2; sun.data.color = (1, .9, .76)
+    sun.data.angle = math.radians(12); sun.rotation_euler = (math.radians(48), 0, math.radians(-40))
+    rim = link(bpy.data.objects.new('Rim', bpy.data.lights.new('Rim', 'SUN'))); rim.data.energy = 2.2; rim.data.color = (.75, .85, 1)
+    rim.rotation_euler = (math.radians(65), 0, math.radians(160))
+    try: scene.view_settings.view_transform = 'AgX'
+    except TypeError: pass
     ground = ellipsoid('Ground', material('Grass', 0x6f8f55, 1), (0, 0, -.5), (8, 8, .5))
-    camd = bpy.data.cameras.new('Cam'); camd.lens = 50; cam = link(bpy.data.objects.new('Cam', camd)); scene.camera = cam
+    camd = bpy.data.cameras.new('Cam'); camd.lens = 70; cam = link(bpy.data.objects.new('Cam', camd)); scene.camera = cam
     try: scene.render.engine = 'BLENDER_EEVEE'
     except TypeError: scene.render.engine = 'BLENDER_EEVEE_NEXT'
     scene.render.resolution_x, scene.render.resolution_y = 420, 360
-    views = [((2.6, -3.6, 1.9), 'Idle', 10), ((4.3, 0, 1.3), 'Walk', 8), ((2.8, -3.2, 1.6), 'Graze', 60), ((-2.6, 3.4, 1.8), 'Idle', 30)]
+    views = [((3.2, -4.4, 2.0), 'Idle', 10), ((5.4, -.6, 1.4), 'Walk', 8), ((3.6, -3.9, 1.7), 'Graze', 60), ((-1.2, -5.2, 1.35), 'Idle', 30)]
     tiles = []
     for i, (pos, action, frame) in enumerate(views):
         for tr in rig.animation_data.nla_tracks: tr.mute = tr.name != action
@@ -256,7 +282,7 @@ if PREVIEW:
         path = os.path.join(os.path.dirname(PREVIEW), f'_tile{i}.png'); scene.render.filepath = path
         bpy.ops.render.render(write_still=True)
         img = bpy.data.images.load(path); tiles.append(np.array(img.pixels[:]).reshape(360, 420, 4))
-    strip = np.concatenate([np.concatenate(tiles[:2], 1), np.concatenate(tiles[2:], 1)], 0)
+    strip = np.concatenate([np.concatenate(tiles[2:], 1), np.concatenate(tiles[:2], 1)], 0)
     out = bpy.data.images.new('preview', strip.shape[1], strip.shape[0]); out.pixels = strip.ravel()
     out.filepath_raw = PREVIEW; out.file_format = 'PNG'; out.save()
     print('PREVIEW', PREVIEW)

@@ -51,6 +51,10 @@ export function sound(name) {
   if (name === 'click') tone(520, 0.1, 'sine', 0.025, 760);
   if (name === 'hit') { noise(0.18, 0.13); tone(110, 0.2, 'triangle', 0.08, 45); }
   if (name === 'block') { tone(780, 0.2, 'triangle', 0.07, 230); noise(0.1, 0.06); }
+  if (name === 'swing') { noise(0.09, 0.05); tone(420, 0.09, 'sine', 0.025, 180); }
+  if (name === 'heavyHit') { noise(0.3, 0.18); tone(80, 0.35, 'sawtooth', 0.09, 32); tone(160, 0.12, 'square', 0.04, 60, 0.03); }
+  if (name === 'stun') { tone(1320, 0.12, 'triangle', 0.04, 990); tone(1760, 0.16, 'triangle', 0.035, 1320, 0.12); tone(990, 0.2, 'triangle', 0.03, 740, 0.26); }
+  if (name === 'parry') { tone(1500, 0.25, 'triangle', 0.07, 600); noise(0.06, 0.08); }
   if (name === 'buy' || name === 'win') { tone(440, 0.3); tone(660, 0.3, 'sine', 0.05, 660, 0.12); tone(880, 0.5, 'sine', 0.04, 880, 0.24); }
   if (name === 'reveal' || name === 'howl') {
     if (name === 'reveal') noise(0.65, 0.17);

@@ -1,5 +1,5 @@
 // Visual review only: never reads or writes the player's saved game.
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import FirstPersonScene from '../src/game/FirstPersonScene.jsx';
 import { newGame } from '../src/game/rules.js';
@@ -17,9 +17,17 @@ const viewpoints = {
   'Quầy hàng': [4, 1.65, 10, Math.PI, -.1],
   'Mực': [-8.1, 1.4, 13, .63, -.3],
   'Cỏ ven rào': [18.8, 1.4, 19.6, -.6, -.3],
+  'Nhà chủ trại': [-6, 1.65, 11.5, 2.16, -.06],
+  'Toàn cảnh': [9, 4.5, 15, .55, -.22],
+  'Chuồng cừu': [3, 2.2, 9.5, .25, -.18],
+  'Lò rèn': [1.5, 1.65, 13.5, 2.9, -.05],
+  'Trong nhà': [-15, 1.65, 15.3, Math.PI, .45],
 };
+// ?view=<name>&shot=1 opens a viewpoint without the toolbar for headless screenshots.
+const params = new URLSearchParams(location.search);
 function Scenery() {
   const controls = useRef(null), [night, setNight] = useState(false), [rainy, setRainy] = useState(false), [view, setView] = useState('Sân trại'), [toolbar, setToolbar] = useState(true), [merchantDay, setMerchantDay] = useState(1);
+  useEffect(() => { const name = params.get('view'); if (params.get('night')) setNight(true); if (params.get('shot')) setToolbar(false); if (name) { const id = setInterval(() => { if (controls.current) { visit(name); clearInterval(id); } }, 100); return () => clearInterval(id); } }, []);
   function visit(name) {
     const world = controls.current, point = viewpoints[name]; if (!world) return;
     world.release(); world.camera.position.set(...point.slice(0, 3)); world.yaw = point[3]; world.pitch = point[4]; setView(name);

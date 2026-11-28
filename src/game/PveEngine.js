@@ -1,6 +1,13 @@
 export const DIFFICULTIES = { easy: { damage: .7, speed: .85 }, normal: { damage: 1, speed: 1 }, hard: { damage: 1.5, speed: 1.2 } };
 export const ATTACK_RECOVERY = { tool: 1.05, gun: 1.45 };
 export const DOG_ASSIST_INTERVAL = 7.5;
+// Melee is a three-hit rhythm. Pressing before the swing recovers breaks the chain.
+export const COMBO_RECOVERY = [0, .42, .5, .95];
+export const COMBO_WINDOW = .75;
+export const MASH_PENALTY = .35;
+export const POISE_MAX = 100;
+export const STAGGER_TIME = 1.8;
+export const ENRAGE_TEMPO = 1.18;
 export function combatPressure(day = 1, seconds = 0) {
   return Math.min(1, Math.max(0, day - 1) / 15 * .7 + Math.min(1, Math.max(0, seconds) / 60) * .4);
 }
@@ -16,6 +23,7 @@ export class PveEngine {
     this.previous = ''; this.label = 'Sói đang tìm sơ hở'; this.hitIds = new Set();
     this.stageDuration = .9; this.castCount = 0; this.dashMotion = null;
     this.speedMultiplier = 1; this.charmReadyAt = 0; this.bomb = null; this.bombExplosion = null; this.blinkEffect = null;
+    this.combo = 0; this.poise = 0; this.staggerUntil = 0; this.enraged = false; this.knockback = null; this.perfectAt = -10;
   }
   castCharm(kind, id) {
     if (!['bombCharm', 'blinkCharm'].includes(kind) || this.time < this.charmReadyAt || kind === 'bombCharm' && this.bomb) return false;
@@ -43,13 +51,47 @@ export class PveEngine {
       const length = Math.hypot(x, z) || 1; this.player.x += x / length * 1.7; this.player.z += (z || (!x ? 1 : 0)) / length * 1.7;
     }
     if (code === 'KeyK' && !this.keys.has(code)) this.blockAt = this.time;
-    if (code === 'KeyJ' && this.time >= this.attackReadyAt && (this.gun || distance(this.player, this.wolf) < 2.4)) {
-      this.attackAt = this.time; this.attackReadyAt = this.time + ATTACK_RECOVERY[this.gun ? 'gun' : 'tool'];
-      this.onAttack(this.counterUntil > this.time); this.counterUntil = 0;
-    }
+    if (code === 'KeyJ') this.attack();
     this.keys.add(code);
   }
   release(code) { this.keys.delete(code); }
+  get staggered() { return this.time < this.staggerUntil; }
+  attack() {
+    if (this.time < this.attackReadyAt) {
+      // Mashing: the chain breaks and the next swing is pushed back.
+      this.combo = 0; this.attackReadyAt = Math.max(this.attackReadyAt, this.time + MASH_PENALTY);
+      return false;
+    }
+    if (!this.gun && distance(this.player, this.wolf) >= 2.4) return false;
+    const chained = !this.gun && this.combo > 0 && this.combo < 3 && this.time - this.attackReadyAt <= COMBO_WINDOW;
+    this.combo = this.gun ? 1 : chained ? this.combo + 1 : 1;
+    this.attackAt = this.time;
+    this.attackReadyAt = this.time + (this.gun ? ATTACK_RECOVERY.gun : COMBO_RECOVERY[this.combo]);
+    const counter = this.counterUntil > this.time || this.staggered;
+    this.onAttack(counter, this.combo);
+    this.counterUntil = 0;
+    const finisher = this.combo === 3;
+    if (finisher) {
+      const dx = this.wolf.x - this.player.x, dz = this.wolf.z - this.player.z, l = Math.hypot(dx, dz) || 1;
+      this.knockback = { from: { ...this.wolf }, to: arenaPoint(this.wolf.x + dx / l * 1.1, this.wolf.z + dz / l * 1.1), at: this.time };
+    }
+    if (!this.staggered) this.addPoise((finisher ? 28 : this.gun ? 18 : 11) * (counter ? 1.6 : 1));
+    return true;
+  }
+  addPoise(amount) {
+    this.poise = Math.min(POISE_MAX, this.poise + amount);
+    if (this.poise < POISE_MAX) return;
+    this.poise = 0; this.staggerUntil = this.time + STAGGER_TIME;
+    this.stage = 'stagger'; this.timer = STAGGER_TIME; this.stageDuration = STAGGER_TIME;
+    this.effects = []; this.dashMotion = null; this.label = 'Sói choáng';
+  }
+  // The god's blessing flares once when the wolf is badly hurt.
+  enrage() {
+    if (this.enraged) return false;
+    this.enraged = true; this.stage = 'roar'; this.timer = .9; this.stageDuration = .9;
+    this.effects = []; this.dashMotion = null; this.label = 'Thần lực bộc phát'; this.staggerUntil = 0;
+    return true;
+  }
   // Reserve a reachable standing position clear for the entire next cast.
   // This includes projectile paths, not just their positions during windup.
   safeSpot(effects = this.effects) {
@@ -76,10 +118,11 @@ export class PveEngine {
     const heavyWaves = this.type !== 'pup' && this.pressure >= .48 && !available.includes('rings');
     const pool = (heavyWaves ? [...available, 'rings'] : available).filter(p => p !== this.previous);
     this.pattern = pool[Math.min(pool.length - 1, Math.floor(this.random() * pool.length))]; this.previous = this.pattern;
-    this.projectileSpeed = Math.min(7, (5.5 + this.pressure) * this.rules.speed);
+    const tempo = this.rules.speed * (this.enraged ? ENRAGE_TEMPO : 1);
+    this.projectileSpeed = Math.min(this.enraged ? 7.6 : 7, (5.5 + this.pressure) * tempo);
     this.hitIds.clear(); this.stage = 'windup';
     const speciesTempo = this.type === 'pup' ? 1.12 : this.type === 'alpha' ? .88 : 1;
-    this.timer = Math.max(this.pattern === 'rings' ? 1.05 : .85, (1.05 + this.random() * .25 - this.pressure * .2) / (this.rules.speed * speciesTempo));
+    this.timer = Math.max(this.pattern === 'rings' ? 1.05 : .85, (1.05 + this.random() * .25 - this.pressure * .2) / (tempo * speciesTempo));
     this.stageDuration = this.timer;
     this.label = { dash: 'Lao tới', slam: 'Vồ chụp', fan: 'Vuốt gió', burst: 'Bẫy trăng', rings: 'Địa chấn' }[this.pattern];
     const p = { ...this.player };
@@ -137,7 +180,15 @@ export class PveEngine {
     const length = Math.hypot(x, z) || 1, speed = (this.blocking ? 1.6 : 3.8) * Math.max(1, Math.min(1.35, Number(this.speedMultiplier) || 1));
     this.player.x = Math.max(-5, Math.min(5, this.player.x + x / length * speed * dt));
     this.player.z = Math.max(-3.8, Math.min(4.3, this.player.z + z / length * speed * dt));
-    if (this.stage === 'wait' && this.timer <= 0) this.choose();
+    if (this.knockback) {
+      const k = Math.min(1, (this.time - this.knockback.at) / .22), e = 1 - (1 - k) ** 3;
+      this.wolf = { x: this.knockback.from.x + (this.knockback.to.x - this.knockback.from.x) * e, z: this.knockback.from.z + (this.knockback.to.z - this.knockback.from.z) * e };
+      if (k >= 1) this.knockback = null;
+    }
+    if (!this.staggered) this.poise = Math.max(0, this.poise - 6 * dt);
+    if (this.stage === 'stagger' || this.stage === 'roar') {
+      if (this.timer <= 0) { this.stage = 'recover'; this.timer = .35; this.stageDuration = .35; this.staggerUntil = 0; }
+    } else if (this.stage === 'wait' && this.timer <= 0) this.choose();
     else if (this.stage === 'windup' && this.timer <= 0) { this.stage = 'strike'; this.timer = this.pattern === 'fan' ? 1.4 : .38; this.stageDuration = this.timer; }
     else if (this.stage === 'strike') {
       if (!this.hitIds.has('pen')) {
@@ -160,6 +211,7 @@ export class PveEngine {
           const evolution = 1 + Math.min(.35, Math.floor(Math.max(0, this.day - 1) / 3) * .05);
           this.onHit(perfect ? 0 : Math.ceil(14 * speciesDamage * evolution * this.rules.damage * (this.blocking ? .25 : 1)), this.type === 'rabid');
           if (perfect || this.blocking) this.counterUntil = this.time + 1.2;
+          if (perfect) { this.perfectAt = this.time; this.addPoise(35); }
         }
         for (const sheep of this.sheep) if (!this.hitIds.has(sheep.id) && this.overlaps(sheep, e)) { this.hitIds.add(sheep.id); this.onSheepHit(sheep.id); }
       }

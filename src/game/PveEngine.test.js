@@ -8,18 +8,33 @@ function fight() {
   s = reduce(s, { type: 'NIGHT', residents: [wolf, ...s.flock.map(a => ({ ...a, wolf: false, checked: [] }))] });
   return reduce(reduce(s, { type: 'CHECK', id: wolf.id, part: 'wool', breakRoll: 1 }), { type: 'COMBAT' });
 }
-test('attack recovery prevents spam and cannot be bypassed by switching weapons', () => {
-  const hits = [], e = new PveEngine({ onAttack: counter => hits.push(counter) });
+test('mashing J breaks the rhythm; timed presses chain a three-hit combo and gun swaps cannot bypass recovery', () => {
+  const hits = [], e = new PveEngine({ onAttack: (counter, combo) => hits.push([counter, combo]) });
   e.player = { x: 0, z: 0 }; e.wolf = { x: 0, z: 1 };
   e.press('KeyJ');
   for (let i = 0; i < 10; i++) { e.time += .1; e.release('KeyJ'); e.press('KeyJ'); }
-  assert.equal(hits.length, 1);
-  e.time = 1.05; e.counterUntil = 2; e.press('KeyJ');
-  assert.deepEqual(hits, [false, true]);
-  e.gun = true; e.time = 2.1; e.press('KeyJ'); assert.equal(hits.length, 3);
-  e.gun = false; e.time = 3.2; e.press('KeyJ'); assert.equal(hits.length, 3);
-  e.time = 3.55; e.press('KeyJ'); assert.equal(hits.length, 4);
-  e.player.z = 5; e.time = 5; e.press('KeyJ'); assert.equal(hits.length, 4);
+  assert.equal(hits.length, 1, 'spamming only lands the first swing');
+  e.release('KeyJ'); e.time = e.attackReadyAt + 2; e.combo = 0; hits.length = 0;
+  for (let i = 0; i < 4; i++) { e.time = Math.max(e.time, e.attackReadyAt) + .05; e.press('KeyJ'); e.release('KeyJ'); e.wolf = { x: 0, z: 1 }; e.knockback = null; }
+  assert.deepEqual(hits.map(h => h[1]), [1, 2, 3, 1], 'the fourth press starts a new chain');
+  e.time = e.attackReadyAt + .01; e.counterUntil = e.time + 1; e.press('KeyJ'); e.release('KeyJ');
+  assert.equal(hits.at(-1)[0], true, 'counter window still marks a counter');
+  e.gun = true; e.time = e.attackReadyAt + .01; e.press('KeyJ'); e.release('KeyJ'); const n = hits.length;
+  e.gun = false; e.time += .2; e.press('KeyJ'); assert.equal(hits.length, n, 'switching weapons does not skip gun recovery');
+});
+test('heavy hits and perfect blocks fill poise and stagger the wolf, which cancels its attack', () => {
+  const e = new PveEngine({ onAttack: () => {} }); e.player = { x: 0, z: 0 }; e.wolf = { x: 0, z: 1 };
+  e.choose(); assert.equal(e.stage, 'windup');
+  e.addPoise(99); assert.equal(e.stage, 'windup'); e.addPoise(5);
+  assert.equal(e.stage, 'stagger'); assert.equal(e.effects.length, 0); assert.ok(e.staggered);
+  for (let i = 0; i < 40; i++) e.update(.05);
+  assert.notEqual(e.stage, 'stagger'); assert.ok(!e.staggered);
+});
+test('the wolf enrages once, roars without attacking, then attacks with a faster tempo', () => {
+  const calm = new PveEngine({ random: () => .5 }), angry = new PveEngine({ random: () => .5 });
+  assert.equal(angry.enrage(), true); assert.equal(angry.enrage(), false); assert.equal(angry.stage, 'roar');
+  for (let i = 0; i < 20; i++) angry.update(.05);
+  calm.choose(); angry.choose(); assert.ok(angry.timer < calm.timer);
 });
 test('rebalanced damage keeps counters and gunshots stronger than ordinary melee', () => {
   const player = newGame().player, wolf = evolveWolf('normal', 1);

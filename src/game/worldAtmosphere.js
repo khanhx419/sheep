@@ -12,7 +12,7 @@ export function createAtmosphere(scene, { radius = 85 } = {}) {
       float softNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
         return mix(mix(hashNoise(i),hashNoise(i+vec2(1.,0.)),f.x),mix(hashNoise(i+vec2(0.,1.)),hashNoise(i+vec2(1.)),f.x),f.y);}
       void main(){vec3 direction=normalize(vDirection);float h=smoothstep(-.1,.8,direction.y);
-      vec3 day=mix(vec3(.81,.79,.65),vec3(.31,.57,.69),h);
+      vec3 day=mix(vec3(.6,.75,.86),vec3(.13,.36,.72),pow(h,.6));
       vec3 dusk=mix(vec3(.12,.23,.29),vec3(.025,.065,.14),h);
       vec3 color=mix(day,dusk,night);
       vec3 rainSky=mix(mix(vec3(.36,.42,.42),vec3(.23,.31,.36),h),mix(vec3(.055,.095,.13),vec3(.025,.05,.085),h),night);
@@ -22,7 +22,7 @@ export function createAtmosphere(scene, { radius = 85 } = {}) {
       vec2 cloudUV=direction.xz/(max(direction.y,0.)+.35)*1.5+vec2(time*.008,0.);
       float cloudShape=softNoise(cloudUV)*.72+softNoise(cloudUV*2.1)*.28;
       float clouds=smoothstep(.48-rainy*.1,.69-rainy*.1,cloudShape)*smoothstep(.04,.22,direction.y);
-      vec3 cloudColor=mix(vec3(.92,.88,.73),vec3(.18,.27,.33),night);
+      vec3 cloudColor=mix(vec3(.99,.97,.93),vec3(.18,.27,.33),night);
       cloudColor=mix(cloudColor,mix(vec3(.52,.57,.55),vec3(.15,.22,.28),night),rainy*.75);
       color=mix(color,cloudColor,clouds*.72);
       float sunDot=dot(direction,normalize(vec3(-8.,17.,11.)));

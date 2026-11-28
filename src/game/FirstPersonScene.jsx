@@ -26,7 +26,7 @@ export default function FirstPersonScene({ animals, night, difficulty = 'normal'
     try { renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); }
     catch { setError('Trình duyệt chưa bật WebGL 2. Hãy mở game bằng Chrome hoặc Edge có tăng tốc đồ họa.'); return; }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
     renderer.domElement.setAttribute('aria-label', 'Cảnh trại 3D góc nhìn thứ nhất');
     renderer.domElement.tabIndex = 0;
@@ -202,7 +202,7 @@ export default function FirstPersonScene({ animals, night, difficulty = 'normal'
     };
     const observer = new ResizeObserver(resize); observer.observe(host); resize();
     let last = performance.now(), frame, tick = 0, lastPhase, populationChanged = false, visualTime = 0;
-    const daylightFog = new T.Color(0xb9cbb5), moonlightFog = new T.Color(0x233947), rainyFog = new T.Color(0x859c96);
+    const daylightFog = new T.Color(0xc3d6de), moonlightFog = new T.Color(0x233947), rainyFog = new T.Color(0x859c96);
     let nightBlend = Number(props.current.night), rainBlend = Number(props.current.farm.weather === 'rainy');
     scene.fog = new T.Fog(daylightFog, 55, 200);
     function animate(now) {
@@ -357,7 +357,7 @@ export default function FirstPersonScene({ animals, night, difficulty = 'normal'
         poseSheepReveal(object, { checked: current.night ? object.userData.animal?.checked || [] : [], focus: selected === object ? current.inspectionPart : null, time: visualTime });
         object.userData.ring.visible = selected === object;
       }
-      heldTorch.visible = !selected && !current.paused && !world.harvest;
+      heldTorch.visible = current.night && !selected && !current.paused && !world.harvest;
       const walking = !selected && !current.paused && (world.touchForward || world.touchStrafe || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown'].some(key => keys.has(key)));
       heldTorch.position.set(.3 + Math.sin(visualTime * (walking ? 8 : 1.5)) * (walking ? .015 : .004), -.28 + Math.cos(visualTime * (walking ? 16 : 1.5)) * (walking ? .012 : .006), -.6);
       heldTorch.rotation.z = Math.sin(visualTime * (walking ? 8 : 1.2)) * (walking ? .025 : .008);

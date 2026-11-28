@@ -50,6 +50,18 @@ export function animateWolf(model, engine, { hitAt = -10, deadAt = null } = {}) 
     else if (engine.pattern === 'rings') { legs[engine.castCount % 2].rotation.x = -arc * .8; model.position.y += arc * .15; arms.forEach(a => { a.rotation.x = -1 + p * 1.2; }); }
     else { head.rotation.x = -.55; jaw.rotation.x = .55; model.scale.y *= 1 + arc * .04; arms.forEach(a => { a.rotation.x = -.8; }); }
   }
+  if (engine.stage === 'stagger') {
+    // Dazed: wobbling on the spot, head hanging, paws limp.
+    const sway = Math.sin(t * 6.5);
+    model.rotation.z += sway * .16; model.position.y -= .06;
+    head.rotation.set(.38 + Math.sin(t * 4.2) * .1, sway * .25, sway * .12); jaw.rotation.x = .32;
+    arms.forEach(a => { a.rotation.x = .45; }); legs.forEach((leg, i) => { leg.rotation.x = Math.sin(t * 6.5 + i * Math.PI) * .12; });
+  }
+  if (engine.stage === 'roar') {
+    const r = Math.sin(p * Math.PI);
+    head.rotation.x = -.65 * r; jaw.rotation.x = .2 + .55 * r; model.scale.y *= 1 + .07 * r; model.rotation.x = -.12 * r;
+    arms.forEach((a, i) => { a.rotation.x = -1.3 * r; a.rotation.z = (i ? 1 : -1) * (.22 + .5 * r); });
+  }
   if (recovering) { head.rotation.x = .15 * (1 - p); model.rotation.x = .09 * (1 - p); jaw.rotation.x = .2 * (1 - p); }
   const hit = Math.max(0, 1 - (t - hitAt) / .3);
   model.rotation.z += Math.sin((t - hitAt) * 35) * hit * .1;

@@ -31,7 +31,45 @@ export function landscape(scene, { cube, ball, cylinder, Group }) {
   }
   for (const x of [-15.95, -14.05]) cube(scene, 0x67543e, x, 1.3, 14.38, .13, 2.6, .2);
   cube(scene, 0x8c9585, -15, 0.12, 20.2, 1.8, 0.25, 0.9);
-  cube(scene, 0x8b7556, -16.6, 4.7, 16.2, 0.65, 2.2, 0.7);
+  cube(scene, 0x7d7a70, -16.6, 4.7, 16.2, 0.65, 2.2, 0.7);
+  cube(scene, 0x5d5b55, -16.6, 5.85, 16.2, 0.8, 0.14, 0.85);
+  // Timber frame, stone plinth, shingled roof, windows with shutters and flower boxes.
+  const timber = 0x5a4130, glass = 0x34505a, shutter = 0x56705f;
+  for (const x of [-18.02, -11.98]) for (const z of [14.42, 19.58]) cube(scene, timber, x, 1.9, z, .26, 3.82, .26);
+  for (const y of [.42, 3.72]) {
+    cube(scene, timber, -15, y, 14.36, 6.2, .18, .12);
+    for (const x of [-18.1, -11.9]) cube(scene, timber, x, y, 17, .12, .18, 5.2);
+  }
+  for (const x of [-18.06, -11.94]) cube(scene, 0x8a8d84, x, .2, 17, .22, .4, 5.25);
+  cube(scene, 0x8a8d84, -16.95, .2, 14.32, 2.15, .4, .2); cube(scene, 0x8a8d84, -13.05, .2, 14.32, 2.15, .4, .2);
+  function window(x, y, z, facingX, out = 1) {
+    const w = (sx, sz) => facingX ? [sz, sx] : [sx, sz];
+    const at = (dx, dz) => facingX ? [x + dz * out, z + dx] : [x + dx, z + dz * out];
+    let [a, b] = w(.92, .06); let [px, pz] = at(0, -.04); cube(scene, glass, px, y, pz, a, 1.02, b);
+    [a, b] = w(1.06, .1); [px, pz] = at(0, -.08); cube(scene, timber, px, y + .55, pz, a, .1, b); cube(scene, timber, px, y - .55, pz, a, .1, b);
+    [a, b] = w(.08, .1); for (const dx of [-.5, 0, .5]) { [px, pz] = at(dx, -.08); cube(scene, timber, px, y, pz, a, 1.1, b); }
+    [a, b] = w(.98, .08); [px, pz] = at(0, -.08); cube(scene, timber, px, y, pz, a, .06, b);
+    [a, b] = w(.46, .06); for (const dx of [-.76, .76]) { [px, pz] = at(dx, -.1); cube(scene, shutter, px, y, pz, a, 1.08, b); }
+    [a, b] = w(1.05, .26); [px, pz] = at(0, -.18); cube(scene, 0x6b4a32, px, y - .72, pz, a, .2, b);
+    for (let i = 0; i < 5; i++) { [px, pz] = at(-.4 + i * .2, -.2); ball(scene, [0xd9573f, 0xf0c94a, 0xe7e2d2][i % 3], px, y - .56, pz, .09); ball(scene, 0x4e7a3c, px + (facingX ? 0 : .05), y - .62, pz + (facingX ? .05 : 0), .1, .07, .1); }
+  }
+  window(-16.95, 2.05, 14.42, false); window(-13.05, 2.05, 14.42, false);
+  window(-11.98, 2.05, 16.2, true, -1); window(-11.98, 2.05, 18.2, true, -1);
+  for (const side of [-1, 1]) {
+    const angle = side * -0.48, dx = Math.cos(angle), dy = Math.sin(angle);
+    for (let row = 0; row < 6; row++) {
+      const u = -1.75 + row * .7, strip = cube(scene, row % 2 ? 0x3f4845 : 0x4a5451,
+        -15 + side * 1.75 + u * dx * side - dy * .13, 4.5 + u * dy * side + dx * .13, 17, .74, .07, 6.25);
+      strip.rotation.z = angle;
+    }
+  }
+  cube(scene, timber, -15, 5.38, 17, .22, .22, 6.3);
+  // Gable ends close the triangle between the wall tops (3.8) and the ridge (~5.4).
+  for (const z of [14.5, 19.5]) {
+    const gable = cylinder(scene, 0xe1c99d, 1, .2, -15, 3.8 + 1.6 / 3, z, 1, 3);
+    gable.rotation.x = -Math.PI / 2; gable.scale.set(6 / Math.sqrt(3), 1, 1.6 / 1.5);
+  }
+  const door = cube(scene, 0x6b4a32, -16.45, 1.3, 14.22, .9, 2.55, .08); door.rotation.y = .25;
   // Small open hay shed; bundles visibly fill the storage bays.
   for (const x of [-9.6, -7.4]) cube(scene, 0x67543e, x, 1.25, 18.8, .15, 2.5, .15);
   cube(scene, 0x454e4b, -8.5, 2.55, 18.8, 2.8, .15, 2.8);

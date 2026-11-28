@@ -98,8 +98,8 @@ test('environment can be constructed and disposed without browser globals or dow
   const setPieces = collect(scene, o => o.isMesh);
   const scenery = new Set([...collect(scene.userData.countryside.root, o => o.isMesh), ...collect(scene.userData.ambience.root, o => o.isMesh)]);
   const corePieces = setPieces.filter(mesh => !scenery.has(mesh));
-  assert.ok(corePieces.length > 10 && corePieces.length < 70, 'farm buildings retain their original batching budget');
-  assert.ok(setPieces.length <= 82, 'farm, countryside and ambience stay within budget, including two removable wall panels');
+  assert.ok(corePieces.length > 10 && corePieces.length < 85, 'farm buildings stay batched by material (farmhouse detail adds a few colours)');
+  assert.ok(setPieces.length <= 100, 'farm, countryside and ambience stay within budget, including two removable wall panels plus the textured ground and one instanced grass batch');
   assert.ok(setPieces.reduce((sum, o) => sum + o.geometry.attributes.position.count, 0) > 5000);
   assert.equal(collect(scene, o => o.isPointLight).length, 4);
   assert.ok(collect(scene, o => o.isMesh).every(o => Number.isFinite(o.position.x) && Number.isFinite(o.position.y) && Number.isFinite(o.position.z)));
