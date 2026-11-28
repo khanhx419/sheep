@@ -138,3 +138,29 @@ export function animateFarmDog(model, time, { night = false, alert = false, play
   for (const leg of rig.legs || []) reset(leg);
   return { barking: bark > .2, blink, yawning: yawn > .2 };
 }
+
+// Wool parting during night inspection. Looking closely at a part only stirs
+// the wool (a faint peek); confirming the check sweeps it aside in about a second.
+export const PEEK_AMOUNT = .22;
+export function poseSheepReveal(model, { checked = [], focus = null, time = 0 } = {}) {
+  const rig = model?.userData;
+  if (!rig?.reveal) return {};
+  const t = finite(time), dt = clamp(t - finite(rig.revealTime, t), 0, .1);
+  rig.revealTime = t; rig.revealAmount ||= {};
+  for (const [part, entries] of Object.entries(rig.reveal)) {
+    const done = checked.includes(part), target = done ? 1 : focus === part ? PEEK_AMOUNT : 0;
+    const previous = finite(rig.revealAmount[part], done ? 1 : 0);
+    const amount = clamp(previous + (target - previous) * (1 - Math.exp(-dt * (done ? 3.4 : 6))), 0, 1);
+    rig.revealAmount[part] = amount;
+    const eased = smooth(amount), wobble = Math.sin(t * 9) * Math.sin(Math.PI * amount) * .04;
+    for (const entry of entries) {
+      if (entry.material) { entry.material.color.lerpColors(entry.from, entry.to, entry.hint + (1 - entry.hint) * eased); continue; }
+      const { object } = entry;
+      if (entry.cover) {
+        object.position.copy(entry.position).addScaledVector(entry.move, eased);
+        object.scale.copy(entry.base).multiplyScalar(1 + (entry.shrink - 1) * eased + wobble);
+      } else object.scale.copy(entry.base).multiplyScalar(entry.hint + (1 - entry.hint) * eased);
+    }
+  }
+  return { ...rig.revealAmount };
+}

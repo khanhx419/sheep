@@ -7,8 +7,8 @@ export function combatPressure(day = 1, seconds = 0) {
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const arenaPoint = (x, z) => ({ x: Math.max(-5, Math.min(5, x)), z: Math.max(-3.8, Math.min(4.3, z)) });
 export class PveEngine {
-  constructor({ type = 'normal', day = 1, difficulty = 'normal', sheep = [], dog = false, gun = false, random = Math.random, onHit = () => {}, onAttack = () => {}, onSheepHit = () => {}, onDogHit = () => {}, onCycle = () => {}, onBombHit = () => {} } = {}) {
-    Object.assign(this, { type, day, sheep, dog, gun, random, onHit, onAttack, onSheepHit, onDogHit, onCycle, onBombHit });
+  constructor({ type = 'normal', day = 1, difficulty = 'normal', sheep = [], penBoundary = [], dog = false, gun = false, random = Math.random, onHit = () => {}, onAttack = () => {}, onSheepHit = () => {}, onPenHit = () => {}, onDogHit = () => {}, onCycle = () => {}, onBombHit = () => {} } = {}) {
+    Object.assign(this, { type, day, sheep, penBoundary, dog, gun, random, onHit, onAttack, onSheepHit, onPenHit, onDogHit, onCycle, onBombHit });
     this.rules = DIFFICULTIES[difficulty]; this.keys = new Set(); this.player = { x: 0, z: 2.5 }; this.wolf = { x: 0, z: -1 };
     this.time = 0; this.stage = 'wait'; this.timer = .9; this.effects = []; this.stamina = 100;
     this.attackAt = -10; this.attackReadyAt = 0; this.dodgeAt = -10; this.blockAt = -10; this.counterUntil = 0; this.invulnerableUntil = 0; this.dogAt = -10; this.dogAttackSeen = -10;
@@ -70,10 +70,12 @@ export class PveEngine {
   }
   choose() {
     this.castCount++;
-    const pools = { pup: ['dash', 'fan', 'dash', 'burst'], alpha: ['slam', 'rings', 'dash'], white: ['burst', 'rings', 'fan'], lean: ['dash', 'fan', 'slam'], rabid: ['burst', 'fan', 'dash', 'slam'] };
-    const pool = (pools[this.type] || ['dash', 'slam', 'fan', 'burst']).filter(p => p !== this.previous);
-    this.pattern = pool[Math.min(pool.length - 1, Math.floor(this.random() * pool.length))]; this.previous = this.pattern;
     this.pressure = combatPressure(this.day, this.time);
+    const pools = { pup: ['dash', 'fan', 'dash', 'burst'], alpha: ['slam', 'rings', 'dash'], white: ['burst', 'rings', 'fan'], lean: ['dash', 'fan', 'slam'], rabid: ['burst', 'fan', 'dash', 'slam'] };
+    const available = pools[this.type] || ['dash', 'slam', 'fan', 'burst'];
+    const heavyWaves = this.type !== 'pup' && this.pressure >= .48 && !available.includes('rings');
+    const pool = (heavyWaves ? [...available, 'rings'] : available).filter(p => p !== this.previous);
+    this.pattern = pool[Math.min(pool.length - 1, Math.floor(this.random() * pool.length))]; this.previous = this.pattern;
     this.projectileSpeed = Math.min(7, (5.5 + this.pressure) * this.rules.speed);
     this.hitIds.clear(); this.stage = 'windup';
     const speciesTempo = this.type === 'pup' ? 1.12 : this.type === 'alpha' ? .88 : 1;
@@ -95,13 +97,17 @@ export class PveEngine {
         return { x: this.wolf.x, z: this.wolf.z, dx: Math.sin(a), dz: Math.cos(a), radius: .3, projectile: true };
       });
     } else {
-      this.effects = [{ ...p, radius: this.pattern === 'rings' ? 2.3 : 1.35 }];
+      const radius = this.pattern === 'rings' ? 2.75 + this.pressure * .8
+        : this.pattern === 'slam' ? 1.85 + this.pressure * .7 : 1.55 + this.pressure * .35;
+      this.timer = Math.max(this.timer, .29 + (radius + .55) / 3.8);
+      this.stageDuration = this.timer;
+      this.effects = [{ ...p, radius }];
       if (this.pattern === 'burst') {
-        const count = this.pressure >= .5 ? 3 : 2;
+        const count = this.pressure >= .75 ? 4 : this.pressure >= .4 ? 3 : 2;
         for (let i = 1; i < count; i++) {
-          const point = arenaPoint(p.x + (this.random() - .5) * 5, p.z + (this.random() - .5) * 5);
+          const point = arenaPoint(p.x + (this.random() - .5) * 6, p.z + (this.random() - .5) * 6);
           if (this.effects.some(e => distance(e, point) < 1.3)) continue;
-          const candidate = { ...point, radius: 1.15 };
+          const candidate = { ...point, radius: 1.2 + this.pressure * .35 };
           if (this.safeSpot([...this.effects, candidate])) this.effects.push(candidate);
         }
       }
@@ -111,6 +117,13 @@ export class PveEngine {
   overlaps(p, e) {
     if (e.line) { const x = p.x - e.x, z = p.z - e.z, along = x * e.dx + z * e.dz; return along >= -.4 && along <= e.length && Math.abs(x * e.dz - z * e.dx) < e.width; }
     return distance(p, e) < e.radius + .3;
+  }
+  hitsPen(effect) {
+    return this.penBoundary.some(wall => {
+      const dx = Math.max(0, Math.abs(effect.x - wall.x) - wall.w / 2);
+      const dz = Math.max(0, Math.abs(effect.z - wall.z) - wall.d / 2);
+      return Math.hypot(dx, dz) <= effect.radius;
+    });
   }
   update(dt) {
     dt = Math.min(.05, Math.max(0, dt)); this.time += dt; this.timer -= dt;
@@ -127,6 +140,13 @@ export class PveEngine {
     if (this.stage === 'wait' && this.timer <= 0) this.choose();
     else if (this.stage === 'windup' && this.timer <= 0) { this.stage = 'strike'; this.timer = this.pattern === 'fan' ? 1.4 : .38; this.stageDuration = this.timer; }
     else if (this.stage === 'strike') {
+      if (!this.hitIds.has('pen')) {
+        this.hitIds.add('pen');
+        const strength = { slam: 9, burst: 7, rings: 14 }[this.pattern];
+        if (strength && this.effects.some(effect => this.hitsPen(effect))) {
+          this.onPenHit(Math.round((strength + this.pressure * 4) * this.rules.damage * (this.type === 'alpha' ? 1.2 : 1)));
+        }
+      }
       if (this.pattern === 'dash' && this.dashMotion) {
         const p = Math.min(1, Math.max(0, 1 - this.timer / this.stageDuration)), eased = p * p * (3 - 2 * p);
         const { from, to } = this.dashMotion;

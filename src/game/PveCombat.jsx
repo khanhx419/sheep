@@ -6,7 +6,7 @@ import { createModelKit } from './worldModels.js';
 import { createAtmosphere } from './worldAtmosphere.js';
 import { dogAvailable } from './rules.js';
 import { sound } from './audio.js';
-import { gameKey, imeInterruptsGame, releaseGameKey } from './worldMath.js';
+import { gameKey, imeInterruptsGame, releaseGameKey, penWalls } from './worldMath.js';
 import { animateWolf, fitCombatCamera, faceCombatActor } from './combatAnimation.js';
 import { animateFarmSheep, animateFarmDog } from './farmAnimation.js';
 import { createCombatCharms } from './combatCharms.js';
@@ -36,17 +36,24 @@ export default function PveCombat({ state, dispatch }) {
     scene.add(new T.HemisphereLight(0xb5cedb, 0x55654f, 1.5));
     const light = new T.DirectionalLight(0xc7dcff, 2.4); light.position.set(-5, 12, 7); light.castShadow = true; light.shadow.mapSize.set(1024, 1024); Object.assign(light.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10 }); light.shadow.bias = -.0004; scene.add(light);
     const warm = new T.DirectionalLight(0xffd09b, .9); warm.position.set(3, 4, 9); scene.add(warm);
-    const player = kit.farmer(), enemy = kit.wolf(wolf.type), dog = kit.shiba(); scene.add(player, enemy, dog);
+    const player = kit.farmer(), enemy = kit.wolf(wolf.type), dog = kit.sheepdog(); scene.add(player, enemy, dog);
     const sheep = latest.current.flock.map((s, i) => ({ id: s.id, x: (i % 2 ? 1 : -1) * (4.5 - Math.floor(i / 2) % 3 * 1.02), z: -3.4 + Math.floor(i / 6) * 1.05 }));
     const flock = sheep.map((position, i) => { const mesh = kit.sheep(latest.current.flock[i], i); mesh.scale.multiplyScalar(.55); mesh.position.set(position.x, 0, position.z); scene.add(mesh); return mesh; });
-    let wolfHitAt = -10, playerHitAt = -10, previousHp = latest.current.combatHp;
-    const controller = new PveEngine({ type: wolf.type, day: latest.current.day, difficulty: latest.current.difficulty, sheep, dog: dogAvailable(latest.current),
+    let wolfHitAt = -10, playerHitAt = -10, penHitAt = -10, previousHp = latest.current.combatHp;
+    const controller = new PveEngine({ type: wolf.type, day: latest.current.day, difficulty: latest.current.difficulty, sheep,
+      penBoundary: penWalls(latest.current.farm.expansion).slice(0, 5), dog: dogAvailable(latest.current),
       onHit: (amount, bleed) => { playerHitAt = controller.time; if (amount) { dispatch({ type: 'DAMAGE', amount, bleed }); sound('hit'); } },
       onAttack: counter => {
         const s = latest.current; if (s.combatHp <= 0 || s.player.weapon === 'gun' && !s.player.ammo) return;
         dispatch({ type: 'STRIKE', position: counter ? .5 : s.player.weapon === 'gun' ? .75 : .65, roll: Math.random() }); sound('hit');
       },
       onSheepHit: id => dispatch({ type: 'SHEEP_HIT', id }),
+      onPenHit: amount => {
+        if (latest.current.farm.integrity <= 0) return;
+        penHitAt = controller.time;
+        dispatch({ type: 'PEN_HIT', amount });
+        sound('woodBreak');
+      },
       onDogHit: () => { if (dogAvailable(latest.current) && latest.current.combatHp > 0) dispatch({ type: 'PVE_DOG_HIT' }); },
       onCycle: () => dispatch({ type: 'END_DODGE' }),
       onBombHit: id => { dispatch({ type: 'RESOLVE_BOMB', id }); sound('explosion'); },
@@ -60,7 +67,8 @@ export default function PveCombat({ state, dispatch }) {
     }
     controller.requestCharm = cast;
     if (controller.dog) dispatch({ type: 'DOG' });
-    const ringGeometry = new T.RingGeometry(.84, 1, 40), lineGeometry = new T.PlaneGeometry(1, 1), bulletGeometry = new T.SphereGeometry(.24, 10, 8);
+    const ringGeometry = new T.RingGeometry(.82, 1, 48), lineGeometry = new T.PlaneGeometry(1, 1), bulletGeometry = new T.SphereGeometry(.24, 10, 8);
+    const shockGeometry = new T.RingGeometry(.92, 1, 48), shockMat = new T.MeshBasicMaterial({ color: 0xffbc83, transparent: true, opacity: .7, side: T.DoubleSide, depthWrite: false });
     const warnMat = new T.MeshBasicMaterial({ color: 0xe5b76b, transparent: true, opacity: .65, side: T.DoubleSide, depthWrite: false });
     const hitMat = new T.MeshBasicMaterial({ color: 0xef6651, transparent: true, opacity: .8, side: T.DoubleSide, depthWrite: false });
     const shieldMat = new T.MeshBasicMaterial({ color: 0x97d6c1, transparent: true, opacity: .25, wireframe: true });
@@ -71,7 +79,12 @@ export default function PveCombat({ state, dispatch }) {
     for (let i = 0; i < 3; i++) { const claw = new T.Mesh(slashGeometry, wolfSlashMaterial); claw.position.y = i * .15; wolfSlash.add(claw); }
     const sparkGeometry = new T.OctahedronGeometry(.055), sparkMaterial = new T.MeshBasicMaterial({ color: 0xffe8b0 });
     const sparks = new T.InstancedMesh(sparkGeometry, sparkMaterial, 12), sparkTransform = new T.Object3D(); sparks.frustumCulled = false; scene.add(sparks);
-    const marks = Array.from({ length: 5 }, () => { const ring = new T.Mesh(ringGeometry, warnMat), line = new T.Mesh(lineGeometry, warnMat), bullet = new T.Mesh(bulletGeometry, hitMat); ring.rotation.x = line.rotation.x = -Math.PI / 2; scene.add(ring, line, bullet); return { ring, line, bullet }; });
+    const marks = Array.from({ length: 5 }, () => {
+      const ring = new T.Mesh(ringGeometry, warnMat), line = new T.Mesh(lineGeometry, warnMat), bullet = new T.Mesh(bulletGeometry, hitMat), shock = new T.Mesh(shockGeometry, shockMat);
+      ring.rotation.x = line.rotation.x = shock.rotation.x = -Math.PI / 2;
+      scene.add(ring, line, bullet, shock);
+      return { ring, line, bullet, shock };
+    });
     const down = e => {
       if (e.ctrlKey || e.metaKey || e.altKey || imeInterruptsGame(e)) { controller.keys.clear(); return; }
       const code = gameKey(e);
@@ -89,6 +102,7 @@ export default function PveCombat({ state, dispatch }) {
     const draw = now => {
       frame = requestAnimationFrame(draw); const dt = Math.min(.05, (now - last) / 1000); last = now; if (document.hidden) { controller.keys.clear(); return; }
       const s = latest.current; controller.gun = s.player.weapon === 'gun'; controller.speedMultiplier = s.player.speedBuff || 1;
+      set.updatePen(s.farm, true);
       if (s.combatHp > 0 && !pause.current) controller.update(dt); else if (s.combatHp <= 0 && !wonAt) wonAt = now;
       if (wonAt && now - wonAt > 1000) { wonAt = Infinity; dispatch({ type: 'WON_FIGHT' }); }
       if (s.combatHp < previousHp) wolfHitAt = controller.time; previousHp = s.combatHp;
@@ -120,11 +134,19 @@ export default function PveCombat({ state, dispatch }) {
         mesh.userData.hungerBar.visible = !!animal && s.difficulty !== 'easy' && animal.hp < 100; mesh.userData.hungerBar.quaternion.copy(mesh.quaternion.clone().invert().multiply(camera.quaternion));
         const hp = (animal?.hp ?? 100) / 100; mesh.userData.hungerFill.scale.x = hp; mesh.userData.hungerFill.position.x = (hp - 1) / 2;
       });
+      const impact = controller.stage === 'strike' ? 1 - controller.timer / controller.stageDuration : 0;
+      shockMat.opacity = Math.max(0, 1 - impact) * .8;
+      warm.intensity = .9 + Math.max(0, 1 - (controller.time - penHitAt) / .35) * 1.2;
       marks.forEach((mark, i) => { const effect = controller.effects[i]; for (const object of Object.values(mark)) object.visible = false; if (!effect) return;
         const telegraphLine = effect.line || effect.projectile && controller.stage === 'windup';
         const object = telegraphLine ? mark.line : effect.projectile && controller.stage === 'strike' ? mark.bullet : mark.ring; object.visible = true; object.material = controller.stage === 'strike' ? hitMat : warnMat;
         if (telegraphLine) { const length = effect.line ? effect.length : controller.projectileSpeed * 1.4; object.position.set(effect.x + effect.dx * length / 2, .06, effect.z + effect.dz * length / 2); object.rotation.set(-Math.PI / 2, 0, -Math.atan2(effect.dx, effect.dz)); object.scale.set(effect.line ? effect.width * 2 : effect.radius * 2, length, 1); }
         else { object.position.set(effect.x, effect.projectile && controller.stage === 'strike' ? .6 : .07, effect.z); object.scale.setScalar(object === mark.bullet ? effect.radius / .24 : effect.radius || .5); }
+        if (object === mark.ring && impact > 0) {
+          mark.shock.visible = true;
+          mark.shock.position.set(effect.x, .085, effect.z);
+          mark.shock.scale.setScalar(effect.radius * (.25 + .9 * impact));
+        }
       });
       atmosphere.update(controller.time, true, s.farm.weather === 'rainy');
       scene.userData.countryside.update(controller.time, true, s.farm.weather === 'rainy');
@@ -133,14 +155,18 @@ export default function PveCombat({ state, dispatch }) {
       renderer.render(scene, camera);
       if (now - uiAt > 90) { uiAt = now; setView({ label: s.combatHp <= 0 ? 'Sói đã gục' : controller.label, stage: controller.stage, stamina: Math.round(controller.stamina), counter: controller.time < controller.counterUntil, attackReady: controller.time >= controller.attackReadyAt, charmReady: controller.time >= controller.charmReadyAt }); }
     }; frame = requestAnimationFrame(draw);
-    return () => { cancelAnimationFrame(frame); observer.disconnect(); document.removeEventListener('keydown', down, true); document.removeEventListener('keyup', up, true); document.removeEventListener('compositionstart', blur); document.removeEventListener('compositionend', blur); document.removeEventListener('visibilitychange', blur); window.removeEventListener('blur', blur); charmEffects.dispose(); atmosphere.dispose(); kit.dispose(); for (const g of [ringGeometry, lineGeometry, bulletGeometry, shield.geometry]) g.dispose(); slashGeometry.dispose(); slashMaterial.dispose(); wolfSlashMaterial.dispose(); sparkGeometry.dispose(); sparkMaterial.dispose(); warnMat.dispose(); hitMat.dispose(); shieldMat.dispose(); light.shadow.map?.dispose(); renderer.dispose(); renderer.domElement.remove(); engine.current = null; };
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); document.removeEventListener('keydown', down, true); document.removeEventListener('keyup', up, true); document.removeEventListener('compositionstart', blur); document.removeEventListener('compositionend', blur); document.removeEventListener('visibilitychange', blur); window.removeEventListener('blur', blur); charmEffects.dispose(); atmosphere.dispose(); kit.dispose(); for (const g of [ringGeometry, shockGeometry, lineGeometry, bulletGeometry, shield.geometry]) g.dispose(); slashGeometry.dispose(); slashMaterial.dispose(); wolfSlashMaterial.dispose(); sparkGeometry.dispose(); sparkMaterial.dispose(); warnMat.dispose(); hitMat.dispose(); shockMat.dispose(); shieldMat.dispose(); light.shadow.map?.dispose(); renderer.dispose(); renderer.domElement.remove(); engine.current = null; };
   }, [state.activeId, state.difficulty, dispatch]);
   function press(code) { if (!pause.current) engine.current?.press(code); }
   return <div className="pve-combat"><div className="pve-scene" ref={host} />{tr(error && <div className="pve-error">Không thể dựng cảnh chiến đấu WebGL. Hãy bật tăng tốc đồ họa và tải lại game.</div>)}
     {tr(paused && <div className="pve-pause"><h2>Tạm dừng</h2><button className="button primary" onClick={() => { pause.current = false; setPaused(false); }}>Tiếp tục trận đấu</button></div>)}
     <div className="pve-enemy"><strong>{tr(wolf.speciesName || wolf.name)}</strong><div><i style={{ width: `${state.combatHp / state.combat.wolfMaxHp * 100}%` }} /></div><span>{tr(state.combatHp)}{tr("/")}{tr(state.combat.wolfMaxHp)}{tr(" HP")}</span></div>
+    <div className="pve-pen-status" data-damaged={state.farm.integrity < 40}>
+      <span>{tr(state.farm.integrity ? `Độ bền chuồng · ${state.farm.integrity}/100` : 'Chuồng bị phá')}</span>
+      {state.farm.choresMissed && <small>{tr('Sát thương vũ khí −20% đêm nay')}</small>}
+    </div>
     <div className={`pve-skill ${view.stage}`}>{tr(view.stage === 'windup' ? `⚠ ${view.label}` : view.counter ? 'Sơ hở · Phản đòn!' : view.stage === 'strike' ? view.label : '')}</div>
-    <div className="pve-controls"><div className="pve-stamina"><span>{tr("Thể lực")}</span><div><i style={{ width: `${view.stamina}%` }} /></div></div><div className="pve-buttons"><button disabled={paused || !view.attackReady || state.combatHp <= 0} onClick={() => press('KeyJ')}>{tr(view.attackReady ? 'Tấn công · J' : 'Hồi đòn…')}</button><button onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); press('KeyK'); }} onPointerUp={() => engine.current?.release('KeyK')} onLostPointerCapture={() => engine.current?.release('KeyK')}>{tr("Đỡ · K")}</button><button onClick={() => press('Space')}>{tr("Né · Space")}</button><button onClick={() => dispatch({ type: 'SWITCH_WEAPON' })}>{tr(state.player.weapon === 'gun' ? `Súng · ${state.player.ammo}` : 'Cận chiến')}</button><button onClick={() => setItemsOpen(v => !v)}>{tr("Vật phẩm")}</button></div>{tr(itemsOpen && <div className="pve-buttons pve-items">{[['medicine', 'Hồi máu'], ['repairKit', 'Sửa giáp'], ['strengthPotion', 'Tăng lực'], ['wardCharm', 'Da Đá'], ['speedCharm', 'Phong Hành'], ['moonCharm', 'Trăng Bạc']].map(([id, name]) => <button key={id} disabled={!state.inventory[id] || paused || CHARM_ITEMS[id] && !canUseCharm(state, id)} onClick={() => dispatch({ type: 'USE', item: id })}>{name} ×{state.inventory[id]}</button>)}</div>)}<div className="pve-charms">{tr([['bombCharm', 'Bùa nổ · R'], ['blinkCharm', 'Dịch chuyển · Q']].filter(([id]) => state.inventory[id] > 0).map(([id, name]) => <button key={id} disabled={paused || !view.charmReady || state.combatHp <= 0 || id === 'bombCharm' && !!state.combat.pendingBomb} onClick={() => engine.current?.requestCharm(id)}>{name} ×{state.inventory[id]}</button>))}</div>{tr((state.player.speedBuff > 1 || state.player.charmDamageBuff > 1 || state.player.wardCharges > 0) && <small className="pve-magic-status">{[state.player.speedBuff > 1 && 'Tốc độ +35%', state.player.charmDamageBuff > 1 && 'Sát thương +30%', state.player.wardCharges > 0 && 'Da Đá: 1 đòn'].filter(Boolean).join(' · ')}</small>)}<small>{tr(dogAvailable(state) ? 'Shiba đang hỗ trợ' : 'Shiba nghỉ sau khi kiểm tra')}{tr(" · ")}{tr(state.difficulty === 'easy' ? 'Cừu được bảo vệ' : `Đàn còn ${state.flock.length} con`)}</small></div>
+    <div className="pve-controls"><div className="pve-stamina"><span>{tr("Thể lực")}</span><div><i style={{ width: `${view.stamina}%` }} /></div></div><div className="pve-buttons"><button disabled={paused || !view.attackReady || state.combatHp <= 0} onClick={() => press('KeyJ')}>{tr(view.attackReady ? 'Tấn công · J' : 'Hồi đòn…')}</button><button onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); press('KeyK'); }} onPointerUp={() => engine.current?.release('KeyK')} onLostPointerCapture={() => engine.current?.release('KeyK')}>{tr("Đỡ · K")}</button><button onClick={() => press('Space')}>{tr("Né · Space")}</button><button onClick={() => dispatch({ type: 'SWITCH_WEAPON' })}>{tr(state.player.weapon === 'gun' ? `Súng · ${state.player.ammo}` : 'Cận chiến')}</button><button onClick={() => setItemsOpen(v => !v)}>{tr("Vật phẩm")}</button></div>{tr(itemsOpen && <div className="pve-buttons pve-items">{[['medicine', 'Hồi máu'], ['repairKit', 'Sửa giáp'], ['strengthPotion', 'Tăng lực'], ['wardCharm', 'Da Đá'], ['speedCharm', 'Phong Hành'], ['moonCharm', 'Trăng Bạc']].map(([id, name]) => <button key={id} disabled={!state.inventory[id] || paused || CHARM_ITEMS[id] && !canUseCharm(state, id)} onClick={() => dispatch({ type: 'USE', item: id })}>{name} ×{state.inventory[id]}</button>)}</div>)}<div className="pve-charms">{tr([['bombCharm', 'Bùa nổ · R'], ['blinkCharm', 'Dịch chuyển · Q']].filter(([id]) => state.inventory[id] > 0).map(([id, name]) => <button key={id} disabled={paused || !view.charmReady || state.combatHp <= 0 || id === 'bombCharm' && !!state.combat.pendingBomb} onClick={() => engine.current?.requestCharm(id)}>{name} ×{state.inventory[id]}</button>))}</div>{tr((state.player.speedBuff > 1 || state.player.charmDamageBuff > 1 || state.player.wardCharges > 0) && <small className="pve-magic-status">{[state.player.speedBuff > 1 && 'Tốc độ +35%', state.player.charmDamageBuff > 1 && 'Sát thương +30%', state.player.wardCharges > 0 && 'Da Đá: 1 đòn'].filter(Boolean).join(' · ')}</small>)}<small>{tr(dogAvailable(state) ? 'Mực đang hỗ trợ' : 'Mực nghỉ sau khi kiểm tra')}{tr(" · ")}{tr(state.difficulty === 'easy' ? 'Cừu được bảo vệ' : `Đàn còn ${state.flock.length} con`)}</small></div>
     <div className="pve-move">{tr([['↑', 'KeyW'], ['←', 'KeyA'], ['↓', 'KeyS'], ['→', 'KeyD']].map(([label, key]) => <button key={key} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); press(key); }} onPointerUp={() => engine.current?.release(key)} onLostPointerCapture={() => engine.current?.release(key)}>{label}</button>))}</div>
   </div>;
 }

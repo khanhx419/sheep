@@ -44,6 +44,8 @@ export function sound(name) {
   if (name === 'charmBurn') { noise(.65, .035); tone(500, .7, 'sine', .018, 120); }
   if (name === 'teleport') { tone(180, .25, 'sine', .05, 1100); tone(900, .25, 'sine', .025, 250, .12); }
   if (name === 'explosion') { noise(.45, .15); tone(85, .45, 'triangle', .1, 25); }
+  if (name === 'thunder') { noise(.75, .065); tone(67, 1.1, 'triangle', .08, 29); }
+  if (name === 'woodBreak') { noise(.16, .09); tone(135, .2, 'triangle', .06, 64); }
   if (name === 'bark') { tone(150, 0.15, 'sawtooth', 0.08, 75); noise(0.1, 0.1); tone(170, 0.18, 'triangle', 0.08, 80, 0.23); }
   if (name === 'bleat') { tone(430, 0.25, 'triangle', 0.04, 330); tone(360, 0.25, 'triangle', 0.035, 290, 0.18); }
   if (name === 'click') tone(520, 0.1, 'sine', 0.025, 760);

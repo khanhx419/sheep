@@ -2,6 +2,8 @@ export const WORLD_LIMIT = 23;
 export const PLAYER_RADIUS = 0.32;
 export const DOG_HOME = { x: -9.6, z: 9.4, w: 1.9, d: 1.8 };
 export const DOG_SEAT = { x: DOG_HOME.x, z: DOG_HOME.z + 1.55 };
+export const FORGE_FOOTPRINT = { x: 3.4, z: 19.4, w: 2.6, d: 1.4 };
+export const BLACKSMITH_SPOT = { x: 3.4, z: 18.2 };
 export const SHOP_FOOTPRINT = { x: 4, z: 12.7, w: 2.9, d: 1.3, temporary: 'shop' };
 export const MEADOW_PATCHES = [{ x: 12.2, z: 14.5, w: 3.4, d: 6.4 }, { x: 16.2, z: 14.5, w: 3.4, d: 6.4 }];
 export const MEADOW_FENCES = [{ x: 18.4, z: 14.5, w: .12, d: 8.6 }, { x: 14.2, z: 10.2, w: 8.4, d: .12 }, { x: 14.2, z: 18.8, w: 8.4, d: .12 }, { x: 10, z: 10.5, w: .12, d: .6 }, { x: 10, z: 16.1, w: .12, d: 5.4 }];
@@ -22,6 +24,7 @@ export const OUTDOOR_WALLS = [
   { x: 7.2, z: 14.8, w: 1, d: 1, temporary: 'shop' },
   SHOP_FOOTPRINT,
   { x: -8.5, z: 18.6, w: 2, d: 1.3 },
+  FORGE_FOOTPRINT,
 ];
 export function outdoorWallsFor(shopPresent = true) { return shopPresent ? OUTDOOR_WALLS : OUTDOOR_WALLS.filter(wall => wall.temporary !== 'shop'); }
 export function gameKey(event) {
@@ -58,11 +61,17 @@ export const WALLS = [
 const PEN_GATE_Z = 8;
 const PEN_BACK_Z = -10;
 export function penDepthScale(expansion = 0) { return .75 + expansion * .125; }
-export function penWalls(expansion = 0) {
+export function penWalls(expansion = 0, breached = false) {
   const scale = penDepthScale(expansion);
-  return WALLS.map((wall, index) => index < 5
+  const walls = WALLS.map((wall, index) => index < 5
     ? { ...wall, z: PEN_GATE_Z + (wall.z - PEN_GATE_Z) * scale, d: wall.d * scale }
     : wall);
+  if (breached) {
+    const back = walls[2];
+    const w = (back.w - 2) / 2;
+    walls.splice(2, 1, ...[-1, 1].map(side => ({ ...back, x: side * (1 + w / 2), w })));
+  }
+  return walls;
 }
 export function penFloorTransform(expansion = 0) {
   const scale = penDepthScale(expansion);
@@ -143,7 +152,7 @@ export function interactionTarget(position, direction, candidates, obstacles = W
     const targetPitch = Math.atan2((candidate.height || 1) - position.y, Math.max(0.01, planar));
     const viewPitch = Math.atan2(direction.y, forwardLength);
     const sightObstacles = candidate.interactionObstacle ? obstacles.filter(o => o !== candidate.interactionObstacle) : obstacles;
-    const smallTarget = candidate.animal.id === 'shiba';
+    const smallTarget = candidate.animal.id === 'sheepdog';
     if (surfaceDistance > 8 || dot < (smallTarget ? .97 : candidate.animal.merchant ? 0.8 : 0.9) || Math.abs(targetPitch - viewPitch) > (smallTarget ? .35 : .7) || !hasLineOfSight(position, candidate.position, sightObstacles)) continue;
     const score = (1 - dot) * 12 + surfaceDistance;
     if (score < bestScore) { bestScore = score; best = { animal: candidate.animal, distance: surfaceDistance }; }

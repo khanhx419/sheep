@@ -3,10 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import * as T from 'three';
 import { createModelKit } from './worldModels.js';
 import { createAtmosphere } from './worldAtmosphere.js';
-import { canStand, movePlayer, movementVector, interactionTarget, gameKey, imeInterruptsGame, releaseGameKey, farmSheepSlot, safeSpawn, penWalls, OUTDOOR_WALLS, DOG_SEAT, MEADOW_PATCHES, inMeadowPatch, outdoorWallsFor, SHOP_FOOTPRINT } from './worldMath.js';
+import { canStand, movePlayer, movementVector, interactionTarget, gameKey, imeInterruptsGame, releaseGameKey, farmSheepSlot, safeSpawn, penWalls, OUTDOOR_WALLS, DOG_SEAT, MEADOW_PATCHES, inMeadowPatch, outdoorWallsFor, SHOP_FOOTPRINT, BLACKSMITH_SPOT } from './worldMath.js';
 import { Icon } from './ui.jsx';
 import { sound, unlockAudio } from './audio.js';
-import { animateFarmSheep, animateFarmDog } from './farmAnimation.js';
+import { animateFarmSheep, animateFarmDog, poseSheepReveal } from './farmAnimation.js';
 import './firstPerson.css';
 
 export default function FirstPersonScene({ animals, night, difficulty = 'normal', paused, suspended = false, selectedId, inspectionPart, onSelect, farm, deityStage = 0, dogSignals = [], fullMoon, onPenChange, merchantPresent, onMerchant, onSettings, onMenu, onAction, controlsRef, sensitivity = 1, movementMultiplier = 1, children }) {
@@ -36,7 +36,8 @@ export default function FirstPersonScene({ animals, night, difficulty = 'normal'
     camera.rotation.order = 'YXZ'; camera.position.set(0, 1.65, 5.5); camera.rotation.x = -0.12; scene.add(camera);
     const kit = createModelKit(); kit.environment(scene); const meta = kit.supplements(scene);
     const barnLanterns = scene.userData.barnShell.children.filter(object => object.isPointLight);
-    const shiba = kit.shiba({ sitting: true }); shiba.position.set(DOG_SEAT.x, 0, DOG_SEAT.z); scene.add(shiba);
+    const sheepdog = kit.sheepdog({ sitting: true }); sheepdog.position.set(DOG_SEAT.x, 0, DOG_SEAT.z); scene.add(sheepdog);
+    const smithy = kit.blacksmith(); smithy.position.set(BLACKSMITH_SPOT.x, 0, BLACKSMITH_SPOT.z); scene.add(smithy);
     const atmosphere = createAtmosphere(scene, { radius: 200 });
     const heldTorch = kit.flashlight(camera);
     const heldSickle = kit.sickle(camera);
@@ -50,12 +51,20 @@ export default function FirstPersonScene({ animals, night, difficulty = 'normal'
     scene.add(torchLight); scene.add(torchLight.target);
     const moon = new T.Mesh(new T.SphereGeometry(2, 16, 12), new T.MeshBasicMaterial({ color: 0xd9e9d6 }));
     moon.position.set(16, 22, -35); scene.add(moon);
+    const lightning = new T.Line(new T.BufferGeometry().setFromPoints([
+      new T.Vector3(4, 27, -2), new T.Vector3(1, 18, 0), new T.Vector3(2.8, 17.5, 0),
+      new T.Vector3(-.7, 10, .4), new T.Vector3(.7, 10.2, .4), new T.Vector3(0, 0, 0),
+    ]), new T.LineBasicMaterial({ color: 0xe3efff, transparent: true }));
+    lightning.visible = false;
+    scene.add(lightning);
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let lightningDay = null, lightningAt = Infinity;
     const animalMap = new Map(), keys = new Set();
     const direction = new T.Vector3(), desiredPosition = new T.Vector3(), desiredLook = new T.Vector3();
     const world = { camera, animalMap, keys, torchOn: true, yaw: 0, pitch: -0.12, active: false, dragging: false, touchForward: 0, touchStrafe: 0, lastTarget: null, inspection: null };
     engine.current = world;
     const shopVisible = () => !!props.current.merchantPresent && !props.current.night;
-    const walls = () => [...penWalls(props.current.farm.expansion), ...outdoorWallsFor(shopVisible())];
+    const walls = () => [...penWalls(props.current.farm.expansion, props.current.farm.integrity === 0), ...outdoorWallsFor(shopVisible())];
     const npcWalls = () => props.current.merchantPresent && !props.current.night ? [{ x: -4, z: 12.2, w: 1.6, d: 1.6 }] : [];
     function cancelHarvest() { if (world.harvest) { world.harvest = null; setHarvesting(null); } }
     function clearInput() { keys.clear(); world.dragging = false; world.touchForward = 0; world.touchStrafe = 0; cancelHarvest(); }
@@ -95,8 +104,9 @@ export default function FirstPersonScene({ animals, night, difficulty = 'normal'
       if (shopVisible()) candidates.push({ position: meta.shop.position, interactionObstacle: SHOP_FOOTPRINT, height: 1.6, animal: { id: 'farm-shop', name: 'Người bán · Mở cửa hàng', shop: true, merchant: true } });
       candidates.push({ position: { x: -15.5, z: 16 }, height: .8, animal: { id: 'bed', name: 'Giường · Nghỉ ngơi', activity: 'home' } });
       candidates.push({ position: { x: -4, z: 9.5 }, interactionObstacle: OUTDOOR_WALLS.find(o => o.x === -4 && o.z === 9.5), height: 2, animal: { id: 'guide-board', name: 'Biển hướng dẫn', activity: 'guide' } });
-      if (props.current.night) candidates.push({ position: shiba.position, height: .6, animal: { id: 'shiba', name: props.current.farm.dogReady ? 'Shiba · Kiểm tra chuồng (nghỉ hết đêm)' : props.current.farm.dogScan?.danger ? 'Shiba báo có sói · Nghỉ đến sáng' : 'Shiba không tìm thấy mùi sói · Nghỉ đến sáng', action: props.current.farm.dogReady ? 'DOG_SCAN' : 'DOG_STATUS' } });
+      if (props.current.night) candidates.push({ position: sheepdog.position, height: .6, animal: { id: 'sheepdog', name: props.current.farm.dogReady ? 'Mực · Kiểm tra chuồng (nghỉ hết đêm)' : props.current.farm.dogScan?.danger ? 'Mực báo có sói · Nghỉ đến sáng' : 'Mực không tìm thấy mùi sói · Nghỉ đến sáng', action: props.current.farm.dogReady ? 'DOG_SCAN' : 'DOG_STATUS' } });
       candidates.push({ position: { x: -8.5, z: 17.3 }, height: 1, animal: { id: 'store', name: 'Kho cỏ · Xem dự trữ', activity: 'inventory' } });
+      if (!props.current.night) candidates.push({ position: BLACKSMITH_SPOT, height: 1.3, animal: { id: 'blacksmith', name: 'Thợ rèn · Nâng cấp đồ', activity: 'forge' } });
       if (!props.current.night) {
         MEADOW_PATCHES.forEach((patch, i) => {
           const cut = props.current.farm.cutPatches?.includes(i), rainy = props.current.farm.weather === 'rainy';
@@ -105,7 +115,7 @@ export default function FirstPersonScene({ animals, night, difficulty = 'normal'
           const position = inMeadowPatch(camera.position, i) && inMeadowPatch(ahead, i) ? ahead : patch;
           candidates.push({ position, height: .7, animal: { id: `grass-${i}`, name, action: 'CUT_GRASS', patch: i } });
         });
-        candidates.push({ position: { x: 0, z: 8.4 }, height: 1, animal: { id: 'gate', name: props.current.farm.pastureOpen ? 'Gọi cừu về chuồng' : 'Mở cửa cho cừu ra đồng', action: 'PASTURE' } });
+        candidates.push({ position: { x: 0, z: 8.4 }, height: 1, animal: props.current.farm.pastureOpen ? { id: 'gate', name: 'Cùng chó lùa cừu về chuồng', activity: 'herd' } : { id: 'gate', name: 'Mở cửa cho cừu ra đồng', action: 'PASTURE' } });
       }
       return interactionTarget(camera.position, direction, candidates, walls());
     }
@@ -203,6 +213,17 @@ export default function FirstPersonScene({ animals, night, difficulty = 'normal'
       if (current.paused || current.suspended || current.night || current.selectedId || current.farm.weather === 'rainy') cancelHarvest();
       if (current.suspended) { if (!world.wasPaused) release(); world.wasPaused = true; return; }
       if (!current.paused) visualTime += dt;
+      if (!current.night && !current.paused && current.farm.lightning && lightningDay !== current.farm.lightningDay) {
+        lightningDay = current.farm.lightningDay;
+        lightningAt = visualTime + 1.65;
+      }
+      const strikeAge = visualTime - lightningAt;
+      const lightningGlow = !current.night && current.farm.lightning && strikeAge >= 0 ? Math.max(0, 1 - strikeAge / .32) : 0;
+      if (lightningGlow && !world.heardLightning) { sound('thunder'); world.heardLightning = true; }
+      if (strikeAge < 0) world.heardLightning = false;
+      lightning.visible = lightningGlow > 0 && !reducedMotion;
+      lightning.material.opacity = lightningGlow;
+      lightning.position.set(-2, current.farm.roof ? 4.5 : 1, -5);
       nightBlend = T.MathUtils.damp(nightBlend, Number(current.night), 1.8, dt);
       rainBlend = T.MathUtils.damp(rainBlend, Number(current.farm.weather === 'rainy'), 1.3, dt);
       atmosphere.update(visualTime, nightBlend, rainBlend);
@@ -220,7 +241,7 @@ export default function FirstPersonScene({ animals, night, difficulty = 'normal'
       meta.meadow.update(visualTime, current.farm.cutPatches || [], world.harvest);
       heldSickle.visible = !!world.harvest;
       if (world.harvest) { const swing = Math.sin(world.harvest.progress * Math.PI * 8); heldSickle.rotation.set(-.15, -.25 + swing * .4, -.25 + swing * .55); heldSickle.position.y = -.36 + Math.abs(swing) * .07; }
-      animateFarmDog(shiba, visualTime, { night: current.night, alert: current.night && !!current.farm.dogScan?.danger, playerPosition: camera.position });
+      animateFarmDog(sheepdog, visualTime, { night: current.night, alert: current.night && !!current.farm.dogScan?.danger, playerPosition: camera.position });
       const clerk = meta.shop.userData.clerk, closeToShop = camera.position.distanceTo(meta.shop.position) < 5;
       clerk.userData.head.rotation.y = closeToShop ? T.MathUtils.clamp(Math.atan2(meta.shop.position.x - camera.position.x, meta.shop.position.z - camera.position.z), -.65, .65) : Math.sin(visualTime * .38) * .1;
       clerk.userData.head.rotation.z = Math.sin(visualTime * .7) * .025;
@@ -233,6 +254,12 @@ export default function FirstPersonScene({ animals, night, difficulty = 'normal'
       meta.updatePen(current.farm);
       meta.merchant.visible = !!current.merchantPresent && !current.night;
       meta.shop.visible = shopVisible(); scene.userData.shopCrates.visible = shopVisible();
+      { // Blacksmith hammering: slow lift, fast strike, ember flares on impact.
+        const beat = (visualTime % 1.5) / 1.5, lift = beat < .7 ? Math.sin(beat / .7 * Math.PI / 2) : 1 - (beat - .7) / .3;
+        smithy.userData.smith.visible = !current.night;
+        smithy.userData.arm.rotation.x = -2.1 * Math.max(0, lift);
+        smithy.userData.glow.intensity = (current.night ? 1.5 : 3) + (beat > .98 || beat < .08 ? 4 : 0) + Math.sin(visualTime * 7) * .4;
+      }
       meta.merchant.userData.head.position.y = 1.8 + Math.sin(visualTime * 1.6) * .009;
       meta.merchant.userData.head.rotation.y = Math.sin(visualTime * .35) * .12;
       meta.merchant.userData.lantern.rotation.z = Math.sin(visualTime * 1.5) * .065;
@@ -255,7 +282,7 @@ export default function FirstPersonScene({ animals, night, difficulty = 'normal'
         world.resetPopulation = true;
         if (current.night && current.fullMoon) sound('howl');
       }
-      sky.intensity = T.MathUtils.lerp(2.1, .85, nightBlend) * (1 - rainBlend * .2);
+      sky.intensity = T.MathUtils.lerp(2.1, .85, nightBlend) * (1 - rainBlend * .2) + (reducedMotion ? 0 : lightningGlow * .85);
       sun.intensity = T.MathUtils.lerp(2.5, .8, nightBlend) * (1 - rainBlend * .4);
       rim.intensity = T.MathUtils.lerp(.35, .9, nightBlend);
       const ids = new Set(current.animals.map(a => a.id));
@@ -327,6 +354,7 @@ export default function FirstPersonScene({ animals, night, difficulty = 'normal'
         object.userData.hungerBar.quaternion.copy(object.quaternion.clone().invert().multiply(camera.quaternion));
         object.userData.hungerFill.scale.x = hunger / 100; object.userData.hungerFill.position.x = (hunger / 100 - 1) / 2;
         animateFarmSheep(object, visualTime, { night: current.night, rainy: current.farm.weather === 'rainy', grazing: outside, selected: selected === object, playerPosition: camera.position });
+        poseSheepReveal(object, { checked: current.night ? object.userData.animal?.checked || [] : [], focus: selected === object ? current.inspectionPart : null, time: visualTime });
         object.userData.ring.visible = selected === object;
       }
       heldTorch.visible = !selected && !current.paused && !world.harvest;
@@ -355,7 +383,7 @@ export default function FirstPersonScene({ animals, night, difficulty = 'normal'
       renderer.domElement.removeEventListener('pointerdown', pointerDown); renderer.domElement.removeEventListener('pointermove', pointerMove); renderer.domElement.removeEventListener('pointerup', up); renderer.domElement.removeEventListener('lostpointercapture', up);
       renderer.domElement.removeEventListener('focus', activateKeyboard);
       document.removeEventListener('keydown', keyDown, true); document.removeEventListener('keyup', keyUp, true); document.removeEventListener('compositionstart', clearInput); document.removeEventListener('compositionend', clearInput); document.removeEventListener('pointerlockchange', lockChange); window.removeEventListener('blur', loseFocus); document.removeEventListener('visibilitychange', visibility);
-      atmosphere.dispose(); moon.geometry.dispose(); moon.material.dispose(); torchLight.shadow.map?.dispose(); sun.shadow.map?.dispose(); kit.dispose(); renderer.dispose(); renderer.domElement.remove(); engine.current = null;
+      atmosphere.dispose(); moon.geometry.dispose(); moon.material.dispose(); lightning.geometry.dispose(); lightning.material.dispose(); torchLight.shadow.map?.dispose(); sun.shadow.map?.dispose(); kit.dispose(); renderer.dispose(); renderer.domElement.remove(); engine.current = null;
     };
   }, []);
 
@@ -394,5 +422,5 @@ export function FieldInspection({ animal, state, dispatch, part, onPart, onClose
   }
   useEffect(() => { const key = event => { if (event.code === 'Escape') { event.preventDefault(); onClose(); } }; document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key); }, [onClose]);
   useEffect(() => { if (!daytime && !state.inventory.clipper) setNotice('Tông đơ đã hỏng. Cần mua chiếc mới từ người bán ban ngày.'); }, [state.inventory.clipper, daytime]);
-  return <section className="fp-inspect-panel" aria-label={tr(`Kiểm tra tại chỗ ${animal.name}`)}><div className="fp-inspect-title"><span className="eyebrow">{tr(daytime ? 'QUAN SÁT' : 'ĐIỀU TRA')}{tr(" · ")}{tr(animal.name)}</span><button className="icon-button" aria-label={tr("Trở lại di chuyển")} onClick={onClose}><Icon name="close" size={16} /></button></div><h3>{tr("Nhìn kỹ dưới lớp lông.")}</h3><div className="fp-part-buttons">{tr([{ id: 'eyes', text: 'Mắt' }, { id: 'paws', text: 'Chân' }, { id: 'teeth', text: 'Miệng' }, { id: 'body', text: 'Thân' }, { id: 'tail', text: 'Đuôi' }].map(p => <button key={p.id} className={part === p.id ? 'active' : ''} onClick={() => { onPart(p.id); setNotice(daytime ? 'Có thể đi quanh và ngắm cừu. Trở lại vào ban đêm để tìm sói.' : 'Đã cúi gần. Hãy quan sát rồi bấm Kiểm tra nếu thấy khả nghi.'); }}>{p.text}{animal.checked?.includes(p.id) && ' ✓'}</button>))}</div><p role="status">{tr(notice)}</p>{tr(!daytime && <div className="fp-check-buttons"><button className="button primary" disabled={!part || state.energy < 1 || animal.checked.includes(part)} onClick={() => check(part)}>Kiểm tra · −1</button><button className="button secondary" disabled={state.energy < 1 || !state.inventory.battery || !state.inventory.clipper || animal.checked.includes('wool')} onClick={() => check('wool')}>Cạo lông · −1 + pin</button></div>)}<small><Icon name="bolt" size={12} />{tr(daytime ? `${animal.age === 'baby' ? 'Cừu con · lớn sau 2 ngày' : 'Cừu lớn · 1 xu/ngày khi đủ no'}` : `${state.energy}/2 năng lượng · ${state.inventory.battery} pin`)}{tr(" · Esc đứng dậy")}</small></section>;
+  return <section className="fp-inspect-panel" aria-label={tr(`Kiểm tra tại chỗ ${animal.name}`)}><div className="fp-inspect-title"><span className="eyebrow">{tr(daytime ? 'QUAN SÁT' : 'ĐIỀU TRA')}{tr(" · ")}{tr(animal.name)}</span><button className="icon-button" aria-label={tr("Trở lại di chuyển")} onClick={onClose}><Icon name="close" size={16} /></button></div><h3>{tr("Nhìn kỹ dưới lớp lông.")}</h3><div className="fp-part-buttons">{tr([{ id: 'eyes', text: 'Mắt' }, { id: 'paws', text: 'Chân' }, { id: 'teeth', text: 'Miệng' }, { id: 'body', text: 'Thân' }, { id: 'tail', text: 'Đuôi' }].map(p => <button key={p.id} className={part === p.id ? 'active' : ''} onClick={() => { onPart(p.id); setNotice(daytime ? 'Có thể đi quanh và ngắm cừu. Trở lại vào ban đêm để tìm sói.' : 'Đã cúi gần. Hãy quan sát rồi bấm Kiểm tra nếu thấy khả nghi.'); }}>{p.text}{animal.checked?.includes(p.id) && ' ✓'}</button>))}</div><p role="status">{tr(notice)}</p>{daytime && animal.age === 'adult' && (() => { const sheep = state.flock.find(s => s.id === animal.id), wait = sheep ? 3 - (state.day - (sheep.woolDay ?? -3)) : 0, ok = sheep && !sheep.isSheared && wait <= 0 && state.inventory.clipper; return <div className="fp-check-buttons"><button className="button secondary" disabled={!ok} onClick={() => { dispatch({ type: 'SHEAR_DAY', id: animal.id }); sound('click'); setNotice('Đã cạo lông lấy len. Đêm nay con này trông như cừu đã cạo, dễ lẫn với sói gầy.'); }}>{tr(sheep?.isSheared ? 'Đã cạo hôm nay' : wait > 0 ? `Lông mọc lại sau ${wait} ngày` : 'Cạo lông lấy len · +1 túi')}</button></div>; })()}{tr(!daytime && <div className="fp-check-buttons"><button className="button primary" disabled={!part || state.energy < 1 || animal.checked.includes(part)} onClick={() => check(part)}>Kiểm tra · −1</button><button className="button secondary" disabled={state.energy < 1 || !state.inventory.battery || !state.inventory.clipper || animal.checked.includes('wool')} onClick={() => check('wool')}>Cạo lông · −1 + pin</button></div>)}<small><Icon name="bolt" size={12} />{tr(daytime ? `${animal.age === 'baby' ? 'Cừu con · lớn sau 2 ngày' : 'Cừu lớn · 1 xu/ngày khi đủ no'}` : `${state.energy}/${state.player.maxEnergy} năng lượng · ${state.inventory.battery} pin`)}{tr(" · Esc đứng dậy")}</small></section>;
 }

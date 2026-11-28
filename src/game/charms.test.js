@@ -176,8 +176,8 @@ test('investigation and forage charms cannot be wasted at full energy or storage
   let state = newGame(); state.inventory = { ...state.inventory, insightCharm: 2, forageCharm: 2, hay: 12 };
   assert.equal(reduce(state, { type: 'USE', item: 'insightCharm' }).inventory.insightCharm, 2);
   assert.equal(reduce(state, { type: 'USE', item: 'forageCharm' }).inventory.forageCharm, 2);
-  state = { ...state, phase: 'night', player: { ...state.player, energy: 1 } };
-  state = reduce(state, { type: 'USE', item: 'insightCharm' }); assert.equal(state.player.energy, 2); assert.equal(state.inventory.insightCharm, 1);
+  state = { ...state, phase: 'night', player: { ...state.player, energy: state.player.maxEnergy - 1 } };
+  state = reduce(state, { type: 'USE', item: 'insightCharm' }); assert.equal(state.player.energy, state.player.maxEnergy); assert.equal(state.inventory.insightCharm, 1);
   assert.equal(reduce(state, { type: 'USE', item: 'insightCharm' }).inventory.insightCharm, 1);
 });
 

@@ -1,14 +1,16 @@
 import { CHARM_ITEMS } from './charms.js';
+import { MATERIALS } from './forge.js';
 export const WOLVES = {
-  normal: { id: 'normal', name: 'Sói thường', minNight: 1, hp: 36, speed: 1, damage: 8, disguise: 'adult', tell: 'paws', tells: ['paws'], dogDetect: true, eatRate: 1, evasion: 0, patternPool: ['normalRain', 'normalSpiral', 'normalWave'], clue: 'Chân to, móng vuốt thò ra dưới lớp lông.', mechanic: 'Ăn 1 cừu mỗi đêm. Chó nhận ra mùi.' },
-  rabid: { id: 'rabid', name: 'Sói dại', minNight: 1, hp: 30, speed: 1.35, damage: 6, disguise: 'adult', tell: 'eyes', tells: ['eyes', 'teeth'], dogDetect: true, eatRate: 1, evasion: 0, statusEffect: 'bleed', patternPool: ['rabidChaos', 'rabidBurst', 'rabidZigzag'], clue: 'Mắt đỏ, nước dãi chảy ở miệng.', mechanic: 'Đạn gây chảy máu 3 lượt nếu xuyên qua giáp.' },
-  pup: { id: 'pup', name: 'Sói con', minNight: 4, hp: 22, speed: 1.65, damage: 4, disguise: 'baby', tell: 'teeth', tells: ['teeth'], dogDetect: false, eatRate: 0.5, evasion: 0, patternPool: ['pupDash', 'pupScatter', 'pupRapid'], clue: 'Nhỏ như cừu con nhưng có răng nanh.', mechanic: 'Chó không sủa. Đánh nhanh, sát thương thấp.' },
-  lean: { id: 'lean', name: 'Sói gầy', minNight: 4, hp: 38, speed: 1.1, damage: 9, disguise: 'sheared', tell: 'body', tells: ['body'], dogDetect: true, eatRate: 0.5, evasion: 0.3, patternPool: ['leanSlice', 'leanFade', 'leanTrap'], clue: 'Giống cừu cạo lông, lộ xương sườn và dáng gầy.', mechanic: 'Hai ngày ăn một cừu; 30% né đòn người chơi.' },
-  alpha: { id: 'alpha', name: 'Sói Alpha', minNight: 8, hp: 88, speed: 0.75, damage: 12, disguise: 'adult', tell: 'body', tells: ['body'], dogDetect: true, eatRate: 2, evasion: 0, patternPool: ['alphaWalls', 'alphaRings', 'alphaMarch'], clue: 'Bụng lớn bất thường dưới bộ lông.', mechanic: 'Một đêm ăn 2 cừu. Máu nhiều, đạn chậm.' },
-  white: { id: 'white', name: 'Sói trắng', minNight: 8, hp: 48, speed: 1.1, damage: 8, disguise: 'adult', tell: null, tells: [], dogDetect: true, eatRate: 1, evasion: 0, specialMechanic: 'whiteout', patternPool: ['whitePulse', 'whiteCross', 'whiteVeil'], clue: 'Ngụy trang hoàn hảo; phải cạo lông để xác định.', mechanic: 'Sương trắng che từ giữa màn hình ra ngoài khi né đạn.' },
+  normal: { id: 'normal', name: 'Sói thường', minNight: 1, hp: 36, speed: 1, damage: 8, disguise: 'adult', tell: 'paws', tells: ['paws'], dogDetect: true, eatRate: 1, evasion: 0, clue: 'Chân to, móng vuốt thò ra dưới lớp lông.', mechanic: 'Ăn 1 cừu mỗi đêm. Chó nhận ra mùi.' },
+  rabid: { id: 'rabid', name: 'Sói dại', minNight: 1, hp: 30, speed: 1.35, damage: 6, disguise: 'adult', tell: 'eyes', tells: ['eyes', 'teeth'], dogDetect: true, eatRate: 1, evasion: 0, statusEffect: 'bleed', clue: 'Mắt đỏ, nước dãi chảy ở miệng.', mechanic: 'Đạn gây chảy máu 3 lượt nếu xuyên qua giáp.' },
+  pup: { id: 'pup', name: 'Sói con', minNight: 4, hp: 22, speed: 1.65, damage: 4, disguise: 'baby', tell: 'teeth', tells: ['teeth'], dogDetect: false, eatRate: 0.5, evasion: 0, clue: 'Nhỏ như cừu con nhưng có răng nanh.', mechanic: 'Chó không sủa. Đánh nhanh, sát thương thấp.' },
+  lean: { id: 'lean', name: 'Sói gầy', minNight: 4, hp: 38, speed: 1.1, damage: 9, disguise: 'sheared', tell: 'body', tells: ['body'], dogDetect: true, eatRate: 0.5, evasion: 0.3, clue: 'Giống cừu cạo lông, lộ xương sườn và dáng gầy.', mechanic: 'Hai ngày ăn một cừu; 30% né đòn người chơi.' },
+  alpha: { id: 'alpha', name: 'Sói Alpha', minNight: 8, hp: 88, speed: 0.75, damage: 12, disguise: 'adult', tell: 'body', tells: ['body'], dogDetect: true, eatRate: 2, evasion: 0, clue: 'Bụng lớn bất thường dưới bộ lông.', mechanic: 'Một đêm ăn 2 cừu. Máu nhiều, đạn chậm.' },
+  white: { id: 'white', name: 'Sói trắng', minNight: 8, hp: 48, speed: 1.1, damage: 8, disguise: 'adult', tell: null, tells: [], dogDetect: true, eatRate: 1, evasion: 0, specialMechanic: 'whiteout', clue: 'Ngụy trang hoàn hảo; phải cạo lông để xác định.', mechanic: 'Sương trắng che từ giữa màn hình ra ngoài khi né đạn.' },
 };
 export const ITEMS = {
   ...CHARM_ITEMS,
+  ...MATERIALS,
   clipper: { id: 'clipper', name: 'Tông đơ', price: 6, shop: 'basic', description: 'Dụng cụ cạo lông, có sẵn một chiếc. Mỗi lần cạo dùng một pin.' },
   hay: { id: 'hay', name: 'Cỏ khô', price: 1, shop: 'basic', description: 'Một bó cho đàn ăn trong một ngày mưa.' },
   battery: { id: 'battery', name: 'Pin tông đơ', price: 2, shop: 'basic', description: 'Một lần cạo lông; dùng thêm 1 năng lượng.' },
@@ -35,14 +37,14 @@ export function evolveWolf(type, day) {
   const definition = WOLVES[type], tier = Math.floor(Math.max(0, day - 1) / 3);
   return { ...definition, speciesName: definition.name, type, evolution: tier, hp: definition.hp + tier * (type === 'alpha' ? 8 : 4), speed: +(definition.speed * (1 + tier * 0.1)).toFixed(3), tells: day % 7 === 0 ? [] : [...definition.tells], tell: day % 7 === 0 ? null : definition.tell, hidden: day % 7 === 0 };
 }
-export function spawnWolves(day, sheepCount, divided = false, random = Math.random) {
+export function spawnWolves(day, sheepCount, random = Math.random) {
   if (sheepCount <= 0) return [];
   const count = Math.min(1 + Math.floor(Math.max(0, day - 4) / 4), Math.max(1, Math.ceil(sheepCount * 0.3)));
   const weights = spawnWeights(day), total = weights.reduce((sum, a) => sum + a.weight, 0);
   return Array.from({ length: count }, (_, index) => {
     let roll = random() * total, type = weights[weights.length - 1].type;
     for (const candidate of weights) { roll -= candidate.weight; if (roll < 0) { type = candidate.type; break; } }
-    return { ...evolveWolf(type, day), id: `wolf-${day}-${index}`, wolf: true, penId: divided ? Math.floor(random() * 2) : 0, invadedDay: day, eatenProgress: 0, checked: [], defeated: false };
+    return { ...evolveWolf(type, day), id: `wolf-${day}-${index}`, wolf: true, penId: 0, invadedDay: day, eatenProgress: 0, checked: [], defeated: false };
   });
 }
 export function absorbDamage(player, amount) {

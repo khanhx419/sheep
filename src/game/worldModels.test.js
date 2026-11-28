@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { poseSheepReveal, PEEK_AMOUNT } from './farmAnimation.js';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import { createModelKit } from './worldModels.js';
@@ -48,7 +49,7 @@ test('each disguise has its own visible three-dimensional identifying feature', 
     const model = kit.sheep({ id: tell, wolf: true, tell }, 0);
     const feature = collect(model, o => o.userData.part === tell);
     assert.ok(feature.length > 0, `${tell} must exist in the actual model`);
-    if (tell === 'eyes') assert.ok(feature.every(o => o.material.color.getHex() === 0x6b493e && o.material.emissive.getHex() === 0), 'subtle eyes reflect light instead of glowing');
+    if (tell === 'eyes') { for (let t = 0; t <= 4; t += .05) poseSheepReveal(model, { checked: ['eyes'], time: t }); assert.ok(feature.every(o => o.material.color.getHex() === 0x6b493e && o.material.emissive.getHex() === 0), 'subtle eyes reflect light instead of glowing'); }
     if (tell === 'paws') assert.equal(feature.length, 12);
     if (tell === 'tail') assert.ok(feature[0].position.z < 0);
   }
@@ -98,7 +99,7 @@ test('environment can be constructed and disposed without browser globals or dow
   const scenery = new Set([...collect(scene.userData.countryside.root, o => o.isMesh), ...collect(scene.userData.ambience.root, o => o.isMesh)]);
   const corePieces = setPieces.filter(mesh => !scenery.has(mesh));
   assert.ok(corePieces.length > 10 && corePieces.length < 70, 'farm buildings retain their original batching budget');
-  assert.ok(setPieces.length <= 80, 'farm plus twelve countryside batches and seven ambience meshes stay within eighty meshes');
+  assert.ok(setPieces.length <= 82, 'farm, countryside and ambience stay within budget, including two removable wall panels');
   assert.ok(setPieces.reduce((sum, o) => sum + o.geometry.attributes.position.count, 0) > 5000);
   assert.equal(collect(scene, o => o.isPointLight).length, 4);
   assert.ok(collect(scene, o => o.isMesh).every(o => Number.isFinite(o.position.x) && Number.isFinite(o.position.y) && Number.isFinite(o.position.z)));
@@ -119,6 +120,9 @@ test('pen flooring fits the fence and collision at every expansion, with no plan
     assert.ok(Math.abs(bounds.max.z - walls[3].z) < .001);
     assert.ok(canStand(0, walls[2].z - 1, walls), 'the obsolete back wall must not block the yard');
     assert.ok(!canStand(0, walls[2].z, walls));
+    updatePen({ expansion, fenceLevel: 2, integrity: 0 });
+    assert.equal(scene.userData.rearWallPanels.visible, false);
+    assert.ok(canStand(0, walls[2].z, penWalls(expansion, true)));
     for (let i = 0; i < 20; i++) {
       const [x, z] = farmSheepSlot(i, 20, false, expansion);
       assert.ok(canStand(x, z, walls));
@@ -161,8 +165,8 @@ test('all six combat wolves have finite geometry and a compact draw budget', () 
   kit.dispose();
 });
 
-test('seated Shiba rests on the ground and the kennel doorway fits him', () => {
-  const kit = createModelKit(), dog = kit.shiba({ sitting: true }), house = kit.doghouse();
+test('seated Mực rests on the ground and the kennel doorway fits him', () => {
+  const kit = createModelKit(), dog = kit.sheepdog({ sitting: true }), house = kit.doghouse();
   const bounds = new T.Box3().setFromObject(dog), home = new T.Box3().setFromObject(house);
   assert.ok(bounds.min.y >= -.01 && bounds.max.y < 1.3);
   assert.ok(bounds.getSize(new T.Vector3()).x < .8, 'dog fits the entrance');
@@ -338,8 +342,8 @@ test('farm sheep animation preserves anchored roots and disguise scales across g
   kit.dispose();
 });
 
-test('seated Shiba blinks, watches, barks and yawns without moving away from its kennel', () => {
-  const kit = createModelKit(), dog = kit.shiba({ sitting: true }); dog.position.set(-9.6, 0, 10.95); dog.rotation.y = .2;
+test('seated Mực blinks, watches, barks and yawns without moving away from its kennel', () => {
+  const kit = createModelKit(), dog = kit.sheepdog({ sitting: true }); dog.position.set(-9.6, 0, 10.95); dog.rotation.y = .2;
   const rootPose = [...dog.position, ...dog.quaternion, ...dog.scale], jawRest = dog.userData.jaw.rotation.x;
   assert.equal(dog.userData.eyes.length, 2); assert.equal(dog.userData.ears.length, 2); assert.ok(dog.userData.body && dog.userData.tail);
   assert.equal(animateFarmDog(dog, 0, { alert: true }).barking, true); assert.ok(dog.userData.jaw.rotation.x > jawRest + .2);
@@ -352,5 +356,20 @@ test('seated Shiba blinks, watches, barks and yawns without moving away from its
       assert.ok(part.scale.x > 0 && part.scale.y > 0 && part.scale.z > 0);
     });
   }
+  kit.dispose();
+});
+
+test('inspection only hints at a clue until the part is checked, then the wool parts aside', () => {
+  const kit = createModelKit(), model = kit.sheep({ id: 'w', wolf: true, tell: 'paws', type: 'normal' }, 0);
+  const claws = collect(model, o => o.userData.part === 'paws'), cuffs = collect(model, o => o.userData.cover === 'paws');
+  assert.equal(cuffs.length, 4); const full = claws[0].scale.y / .38, cuffY = cuffs[0].position.y;
+  let amounts; for (let t = 0; t <= 3; t += .05) amounts = poseSheepReveal(model, { focus: 'paws', time: t });
+  assert.ok(Math.abs(amounts.paws - PEEK_AMOUNT) < .01, 'looking closely only peeks');
+  assert.ok(claws[0].scale.y < full * .6);
+  for (let t = 3; t <= 6; t += .05) amounts = poseSheepReveal(model, { checked: ['paws'], time: t });
+  assert.ok(amounts.paws > .99 && Math.abs(claws[0].scale.y - full) < 1e-3 && cuffs[0].position.y > cuffY + .15);
+  assert.ok(amounts.eyes < .01, 'other parts stay covered');
+  const innocent = kit.sheep({ id: 'i', wolf: false }, 1);
+  assert.ok(collect(innocent, o => o.userData.cover).length >= 8, 'real sheep get the same wool covers');
   kit.dispose();
 });

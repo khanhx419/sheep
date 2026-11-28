@@ -10,6 +10,7 @@ import { createFarmAmbience } from './worldAmbience.js';
 import { createFarmPlanting } from './worldPlanting.js';
 
 // All game-world art is real geometry, so clues remain visible from every side.
+export const SHEEP_CLUE_HINT = .38;
 export function createModelKit() {
   const geometries = new Set(), materials = new Set(), textures = new Set(), extraDisposers = [];
   const sphere = new T.SphereGeometry(1, 20, 14), box = new RoundedBoxGeometry(1, 1, 1, 1, .035);
@@ -45,7 +46,7 @@ export function createModelKit() {
   function bake(parent) {
     parent.updateMatrixWorld(true);
     const batches = new Map();
-    for (const object of [...parent.children]) if (object.isMesh && !object.material.transparent && !object.userData.part) {
+    for (const object of [...parent.children]) if (object.isMesh && !object.material.transparent && !object.userData.part && !object.userData.cover) {
       if (!batches.has(object.material)) batches.set(object.material, []);
       batches.get(object.material).push(object);
     }
@@ -63,6 +64,10 @@ export function createModelKit() {
     const group = new T.Group();
     const clue = difficulty === 'hard' ? .15 : difficulty === 'easy' ? .8 : .55;
     const showClues = animal.wolf && !animal.hidden;
+    // Clues start as a faint hint; checking a part animates the wool covering it aside.
+    const reveal = { eyes: [], paws: [], teeth: [], body: [], tail: [] };
+    const clueAt = (object, part) => { reveal[part].push({ object, base: object.scale.clone(), hint: SHEEP_CLUE_HINT }); object.scale.multiplyScalar(SHEEP_CLUE_HINT); return object; };
+    const coverAt = (object, part, move, shrink) => { object.userData.cover = part; reveal[part].push({ object, cover: true, position: object.position.clone(), base: object.scale.clone(), move: new T.Vector3(...move), shrink }); return object; };
     const wool = new T.Group(); group.add(wool);
     const sheared = animal.isSheared || animal.disguise === 'sheared';
     const shade = [0xf6e9ce, 0xe8ddc7, 0xfff3da][index % 3];
@@ -75,8 +80,9 @@ export function createModelKit() {
     }
     if (showClues && animal.type === 'lean') for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
       const rib = cube(group, difficulty === 'hard' ? 0xb29b80 : 0x9d856d, side * .51, .95, -.42 + i * .23, .045, .35 * clue, .045); rib.rotation.x = -.2;
-      rib.userData.part = 'body';
+      rib.userData.part = 'body'; clueAt(rib, 'body');
     }
+    if (!sheared) for (const side of [-1, 1]) coverAt(ball(group, shade, side * .6, .95, -.05, .16, .34, .5), 'body', [side * .24, .02, 0], .45);
     if (showClues && animal.type === 'alpha') { wool.scale.set(1 + .32 * clue, 1 + .08 * clue, 1 + .12 * clue); wool.userData.part = 'body'; }
     const head = new T.Group(); head.position.set(0, 1.2, 0.73); group.add(head);
     ball(head, 0x726056, 0, 0, 0, 0.34, 0.4, 0.35);
@@ -84,10 +90,11 @@ export function createModelKit() {
     ball(head, 0x3e3534, 0, -0.08, 0.44, 0.085, 0.06, 0.055);
     ball(head, 0x6e534b, 0, -0.235, 0.431, 0.06, 0.013, 0.012);
     const eyes = [], ears = [], legs = [];
-    if (showClues && animal.type === 'rabid') { const drool = ball(head, 0xa6ad92, .14, -.33, .42, .035 * clue, .19 * clue, .035 * clue); drool.userData.part = 'teeth'; }
+    if (showClues && animal.type === 'rabid') { const drool = ball(head, 0xa6ad92, .14, -.33, .42, .035 * clue, .19 * clue, .035 * clue); drool.userData.part = 'teeth'; clueAt(drool, 'teeth'); }
+    if (!sheared) coverAt(ball(head, shade, 0, -.28, .36, .2, .1, .12), 'teeth', [0, -.05, -.1], .4);
     if (showClues && (animal.tell === 'teeth' || animal.type === 'pup')) {
       ball(head, 0x382d29, 0, -.22, .4, .17, .075 * clue, .065);
-      for (const side of [-1, 1]) { const g = new T.ConeGeometry(.045 * clue, .16 * clue, 5); geometries.add(g); const fang = mesh(head, g, mat(0xd6c9b3), side * .1, -.25, .46); fang.rotation.z = Math.PI; fang.userData.part = 'teeth'; }
+      for (const side of [-1, 1]) { const g = new T.ConeGeometry(.045 * clue, .16 * clue, 5); geometries.add(g); const fang = mesh(head, g, mat(0xd6c9b3), side * .1, -.25, .46); fang.rotation.z = Math.PI; fang.userData.part = 'teeth'; clueAt(fang, 'teeth'); }
     }
     for (const side of [-1, 1]) {
       const ear = new T.Group(); ear.position.set(side * 0.33, 0.05, 0); ear.rotation.z = side * -0.28; head.add(ear); ears.push(ear);
@@ -99,8 +106,11 @@ export function createModelKit() {
       ball(eye, 0xfff5e3, 0, 0, 0.018, 0.115, 0.14, 0.083);
       const suspiciousEyes = showClues && animal.tell === 'eyes';
       const irisColor = suspiciousEyes ? difficulty === 'hard' ? 0x48413b : difficulty === 'easy' ? 0x9a4937 : 0x6b493e : 0x383e38;
-      const iris = mesh(eye, sphere, mat(irisColor), 0, -.004, .09, .068, .087, .032);
+      const irisMaterial = suspiciousEyes ? new T.MeshStandardMaterial({ color: 0x383e38, roughness: .88 }) : mat(irisColor);
+      if (suspiciousEyes) { materials.add(irisMaterial); reveal.eyes.push({ material: irisMaterial, from: new T.Color(0x383e38), to: new T.Color(irisColor), hint: SHEEP_CLUE_HINT }); irisMaterial.color.lerpColors(new T.Color(0x383e38), new T.Color(irisColor), SHEEP_CLUE_HINT); }
+      const iris = mesh(eye, sphere, irisMaterial, 0, -.004, .09, .068, .087, .032);
       iris.userData.part = 'eyes';
+      if (!sheared) coverAt(ball(head, shade, side * .15, .2, .3, .15, .1, .1), 'eyes', [side * .05, .11, -.1], .7);
       ball(eye, 0xfff8e5, -0.021, 0.028, 0.12, 0.022);
       ball(eye, 0xfff8e5, 0.02, -0.03, 0.12, 0.009);
       for (const z of [-0.46, 0.48]) {
@@ -110,17 +120,20 @@ export function createModelKit() {
         if (showClues && animal.tell === 'paws') for (let claw = -1; claw <= 1; claw++) {
           const g = new T.ConeGeometry(.05 * clue, .22 * clue, 5); geometries.add(g);
           const m = mesh(leg, g, mat(difficulty === 'hard' ? 0x827664 : 0xa69d85), claw * .07, -.39, .235);
-          m.rotation.x = Math.PI / 2; m.userData.part = 'paws';
+          m.rotation.x = Math.PI / 2; m.userData.part = 'paws'; clueAt(m, 'paws');
         }
+        if (!sheared) coverAt(ball(leg, shade, 0, -.28, .08, .19, .15, .23), 'paws', [0, .17, -.03], .55);
       }
     }
     const tail = new T.Group(); group.add(tail);
     if (showClues && animal.tell === 'tail') {
       tail.position.set(0, .83, -.98); tail.rotation.x = -.35; tail.scale.setScalar(clue);
-      ball(tail, 0x515d65, 0, -0.25, -0.35, 0.2, 0.3, 0.58);
-      ball(tail, 0x9a9a8b, 0, -0.39, -0.78, 0.13, 0.18, 0.28); tail.userData.part = 'tail';
-    } else { tail.position.set(0, .91, -.88); ball(tail, shade, 0, 0, 0, .2, .21, .21); }
-    group.userData = { animalId: animal.id, head, wool, eyes, ears, legs, tail, baseY: 0, index };
+      const wolfTail = new T.Group(); tail.add(wolfTail); wolfTail.userData.part = 'tail';
+      ball(wolfTail, 0x515d65, 0, -0.25, -0.35, 0.2, 0.3, 0.58);
+      ball(wolfTail, 0x9a9a8b, 0, -0.39, -0.78, 0.13, 0.18, 0.28); tail.userData.part = 'tail'; clueAt(wolfTail, 'tail');
+      if (!sheared) coverAt(ball(tail, shade, 0, -.15, -.25, .3, .32, .42), 'tail', [0, .1, .2], .35);
+    } else { tail.position.set(0, .91, -.88); const puff = ball(tail, shade, 0, 0, 0, .2, .21, .21); if (!sheared) coverAt(puff, 'tail', [0, .06, -.06], .7); }
+    group.userData = { animalId: animal.id, head, wool, eyes, ears, legs, tail, baseY: 0, index, reveal };
     if (animal.age === 'baby' || animal.disguise === 'baby') group.scale.setScalar(0.63);
     group.rotation.y = [0.25, -0.25, 0.5, -0.5, 0.1][index % 5];
     const ringGeometry = new T.RingGeometry(0.88, 0.92, 40); geometries.add(ringGeometry);
@@ -150,9 +163,10 @@ export function createModelKit() {
     scene.userData.penBoards = penBoards;
     // Broad planks, intentionally simplified like a hand-built cartoon set.
     const barnStart = scene.children.length;
+    const rearWallPanels = new T.Group(); scene.add(rearWallPanels);
     for (let i = 0; i < 16; i++) {
       for (const side of [-1, 1]) cube(scene, i % 2 ? 0x72513a : 0x7c593d, side * 8, 1.7, -9.45 + i * 1.1, 0.26, 3.4, 1.04);
-      cube(scene, i % 2 ? 0x6c4c36 : 0x77523a, -7.5 + i, 1.7, -10, 0.96, 3.4, 0.3);
+      cube(i === 7 || i === 8 ? rearWallPanels : scene, i % 2 ? 0x6c4c36 : 0x77523a, -7.5 + i, 1.7, -10, 0.96, 3.4, 0.3);
     }
     for (const side of [-1, 1]) {
       for (let i = 0; i < 4; i++) cube(scene, 0x77523a, side * (3.9 + i * 1.1), 1.7, 8, 1.04, 3.4, 0.25);
@@ -207,6 +221,7 @@ export function createModelKit() {
     for (const side of [-1, 1]) for (const z of [-9.8, -4, 2, 7.9]) cube(roofCover, 0x483b30, side * 7.7, 2.1, z, .25, 4.2, .25);
     scene.add(roofCover); scene.userData.roofCover = roofCover; bake(roofCover);
     scene.add(barnShell); scene.userData.barnShell = barnShell; bake(barnShell);
+    scene.userData.rearWallPanels = rearWallPanels;
     // Hay bales match two collision rectangles.
     for (const obstacle of WALLS.slice(5)) {
       cube(scene, 0xb59a56, obstacle.x, 0.5, obstacle.z, obstacle.w, 1, obstacle.d);
@@ -325,7 +340,7 @@ export function createModelKit() {
       c.strokeStyle = '#947b50'; c.lineWidth = 9; c.strokeRect(18, 18, 988, 604);
       c.fillStyle = '#314c40'; c.font = 'bold 48px Georgia'; c.fillText(translate('SỔ TAY TRẠI SƯƠNG'), 65, 90);
       c.font = '28px sans-serif';
-      ['WASD: đi lại · chuột: nhìn · Ctrl phải: mở chuột', 'E: tương tác khi đến gần · F: đèn · Esc: cài đặt', 'Ban ngày: cho ăn · ra đồng phía đông cắt cỏ.', 'Thương nhân: ngày 1, 3, 5… Dự trữ cỏ khi mưa.', 'Giường trong nhà: nghỉ đến tối / ngủ đến sáng.', 'Ban đêm: soi cừu, kiểm tra dấu hiệu của sói.', 'Chiến đấu: J đánh · K đỡ · Space né · WASD chạy.', 'Shiba kiểm tra chuồng: nghỉ tới sáng, không đánh.', 'Tab: sinh hoạt · I: túi đồ · H: gọi Shiba kiểm tra.'].forEach((line, i) => c.fillText(translate(line), 60, 157 + i * 49));
+      ['WASD: đi lại · chuột: nhìn · Ctrl phải: mở chuột', 'E: tương tác khi đến gần · F: đèn · Esc: cài đặt', 'Ban ngày: cho ăn · ra đồng phía đông cắt cỏ.', 'Thương nhân: ngày 1, 3, 5… Dự trữ cỏ khi mưa.', 'Giường trong nhà: nghỉ đến tối / ngủ đến sáng.', 'Ban đêm: soi cừu, kiểm tra dấu hiệu của sói.', 'Chiến đấu: J đánh · K đỡ · Space né · WASD chạy.', 'Mực kiểm tra chuồng: nghỉ tới sáng, không đánh.', 'Tab: sinh hoạt · I: túi đồ · H: gọi Mực kiểm tra.'].forEach((line, i) => c.fillText(translate(line), 60, 157 + i * 49));
       if (texture) texture.needsUpdate=true;
       }
       paintGuide();
@@ -342,10 +357,22 @@ export function createModelKit() {
         const post = cube(fence, level ? 0x96714e : 0x81724e, side * 7.8, .58, z, level ? .18 : .1, level ? 1.3 : 1.05, .15); post.rotation.z = level ? 0 : Math.sin(i * 3) * .13;
         for (let rail = 0; rail < level + 1; rail++) cube(fence, level ? 0xc2a56a : 0x766240, side * 7.8, .35 + rail * .27, z, .1, level ? .11 : .045, 1.48);
       }
-      for (let i = 0; i < 12; i++) { cube(fence, 0x96714e, -7.2 + i * 1.3, .58, -10, .12, 1.25, .12); for (let rail = 0; rail < level + 1; rail++) cube(fence, 0xc2a56a, -7.2 + i * 1.3, .35 + rail * .27, -10, 1.4, .09, .1); }
+      const rearRails = new T.Group(); fence.add(rearRails); fence.userData.rearRails = rearRails;
+      for (let i = 0; i < 12; i++) {
+        const section = i === 5 || i === 6 ? rearRails : fence;
+        cube(section, 0x96714e, -7.2 + i * 1.3, .58, -10, .12, 1.25, .12);
+        for (let rail = 0; rail < level + 1; rail++) cube(section, 0xc2a56a, -7.2 + i * 1.3, .35 + rail * .27, -10, 1.4, .09, .1);
+      }
+      bake(rearRails);
       for (const side of [-1, 1]) for (let i = 0; i < 4; i++) { cube(fence, 0x96714e, side * (3.6 + i * 1.35), .58, 8, .13, 1.25, .13); for (let rail = 0; rail <= level; rail++) cube(fence, 0xc2a56a, side * (4 + i * 1.15), .35 + rail * .27, 8, 1.2, .09, .1); }
       bake(fence); return fence;
     });
+    const brokenRails = new T.Group(); scene.add(brokenRails); brokenRails.visible = false;
+    for (let i = 0; i < 5; i++) {
+      const board = cube(brokenRails, i % 2 ? 0x96714e : 0xc2a56a, -1.3 + i * .58, .12, -9.65 + i % 3 * .35, 1.2, .13, .15);
+      board.rotation.set(.08, i * .78, i % 2 ? -.18 : .12);
+    }
+    bake(brokenRails);
     const gates = [-1, 1].map(side => {
       const gate = new T.Group(); gate.position.set(side * 3.35, 0, 8); gate.userData.side = side; scene.add(gate);
       for (const y of [.35, .9]) cube(gate, 0x96714e, -side * 1.65, y, 0, 3.2, .16, .14);
@@ -401,16 +428,21 @@ export function createModelKit() {
       const material = new T.MeshStandardMaterial({ map: texture, roughness: .9 }); materials.add(material); charmCard.material = material;
     }
     merchant.userData = { head: merchantHead, lantern, glow, scaleBeam }; bake(merchant); bake(merchantHead); bake(lantern); bake(scaleBeam);
-    function updatePen({ fenceLevel = 0, expansion = 0, roof = false }, combat = false) {
+    function updatePen({ fenceLevel = 0, expansion = 0, roof = false, integrity = 100 }, combat = false) {
       const { scale, offset } = penFloorTransform(expansion);
       const { barnShell, roofCover, penGround, penBoards } = scene.userData;
-      for (const part of [barnShell, roofCover, roofPatch, penGround, ...fenceStages]) {
+      for (const part of [barnShell, roofCover, roofPatch, penGround, brokenRails, ...fenceStages]) {
         part.scale.z = scale;
         part.position.z = offset;
       }
-      fenceStages.forEach((fence, level) => { fence.visible = level === fenceLevel; });
+      fenceStages.forEach((fence, level) => {
+        fence.visible = level === fenceLevel;
+        fence.userData.rearRails.visible = integrity > 0;
+      });
+      brokenRails.visible = integrity < 40;
       penBoards.visible = fenceLevel >= 2;
       barnShell.visible = !combat && fenceLevel >= 2;
+      scene.userData.rearWallPanels.visible = integrity > 0;
       roofPatch.visible = roofCover.visible = !combat && roof;
     }
     return { roofPatch, divider, deity, merchant, shop, storage, gates, fenceStages, kennel, meadow, updatePen };
@@ -436,38 +468,67 @@ export function createModelKit() {
     for (const side of [-1, 1]) for (const y of [1.45, 1.51]) ball(home, 0xf1dfb9, side * .13, y, 1.01, .04);
     bake(home); return home;
   }
-  function shiba({ sitting = false } = {}) {
+  function sheepdog({ sitting = false } = {}) {
+    const DOG_BLACK = 0x2a2a2e, DOG_WHITE = 0xf2eee6;
     const dog = new T.Group(), body = new T.Group(), legs = [], ears = [], eyes = []; dog.add(body);
     if (sitting) {
-      ball(body, 0xc79758, 0, .4, -.12, .29, .35, .3);
-      ball(body, 0xf1dfb9, 0, .43, .13, .2, .25, .15);
+      ball(body, DOG_BLACK, 0, .4, -.12, .29, .35, .3);
+      ball(body, DOG_WHITE, 0, .43, .13, .2, .25, .15);
       for (const side of [-1, 1]) {
-        ball(dog, 0xc79758, side * .22, .17, -.14, .16, .16, .23);
-        ball(dog, 0xf1dfb9, side * .13, .24, .22, .07, .22, .075);
-        ball(dog, 0xf1dfb9, side * .13, .065, .27, .085, .06, .13);
+        ball(dog, DOG_BLACK, side * .22, .17, -.14, .16, .16, .23);
+        ball(dog, DOG_WHITE, side * .13, .24, .22, .07, .22, .075);
+        ball(dog, DOG_WHITE, side * .13, .065, .27, .085, .06, .13);
       }
     } else {
-      ball(body, 0xc79758, 0, .43, 0, .26, .28, .44);
-      ball(body, 0xf1dfb9, 0, .37, .22, .21, .22, .23);
-      for (const side of [-1, 1]) for (const z of [-.23, .23]) { const leg = new T.Group(); leg.position.set(side * .17, .32, z); dog.add(leg); ball(leg, 0xc79758, 0, -.13, 0, .065, .18, .07); legs.push(leg); }
+      ball(body, DOG_BLACK, 0, .43, 0, .26, .28, .44);
+      ball(body, DOG_WHITE, 0, .37, .22, .21, .22, .23);
+      for (const side of [-1, 1]) for (const z of [-.23, .23]) { const leg = new T.Group(); leg.position.set(side * .17, .32, z); dog.add(leg); ball(leg, DOG_BLACK, 0, -.13, 0, .065, .18, .07); legs.push(leg); }
     }
     const head = new T.Group(); head.position.set(0, sitting ? .82 : .72, sitting ? .16 : .36); dog.add(head);
-    ball(head, 0xc79758, 0, 0, 0, .25, .24, .24); ball(head, 0xf1dfb9, 0, -.07, .16, .2, .14, .14);
+    ball(head, DOG_BLACK, 0, 0, 0, .25, .24, .24); ball(head, DOG_WHITE, 0, -.07, .16, .2, .14, .14);
     for (const side of [-1, 1]) {
-      const ear = new T.Group(); ear.position.set(side * .17, .23, 0); head.add(ear); ears.push(ear);
-      const g = new T.ConeGeometry(.1, .23, 4); geometries.add(g); mesh(ear, g, mat(0xc79758), 0, 0, 0);
+      const ear = new T.Group(); ear.position.set(side * .17, .23, 0); ear.rotation.x = .45; ear.rotation.z = side * -.35; head.add(ear); ears.push(ear);
+      const g = new T.ConeGeometry(.1, .23, 4); geometries.add(g); mesh(ear, g, mat(DOG_BLACK), 0, 0, 0);
       ball(ear, 0xd8aa96, 0, -.015, .055, .042, .065, .025);
       const eye = new T.Group(); eye.position.set(side * .11, .015, .21); head.add(eye); eyes.push(eye);
       ball(eye, 0x303938, 0, 0, 0, .026); ball(eye, 0xfff5e3, -.007, .008, .021, .008);
-      ball(head, 0xf1dfb9, side * .11, .085, .19, .046, .025, .035);
+      ball(head, DOG_WHITE, side * .11, .085, .19, .046, .025, .035);
     }
     ball(head, 0x303938, 0, -.03, .295, .043, .031, .03);
     const jaw = new T.Group(); jaw.position.set(0, -.1, .13); head.add(jaw);
     ball(jaw, 0x303938, 0, -.035, .08, .105, .025, .08);
-    ball(jaw, 0xf1dfb9, 0, -.055, .07, .12, .045, .09);
-    const tailGeometry = new T.TorusGeometry(.14, .065, 7, 16, Math.PI * 1.8); geometries.add(tailGeometry);
-    const tail = mesh(dog, tailGeometry, mat(0xf1dfb9), sitting ? .2 : .03, sitting ? .32 : .65, -.4); tail.rotation.y = .7; tail.userData.part = 'wag';
+    ball(jaw, DOG_WHITE, 0, -.055, .07, .12, .045, .09);
+    // Border collie: long low brush tail with a white tip instead of a curled Shiba tail.
+    const tail = new T.Group(); tail.position.set(sitting ? .12 : 0, sitting ? .1 : .5, sitting ? -.34 : -.42); tail.rotation.x = sitting ? .12 : -.6; dog.add(tail);
+    ball(tail, DOG_BLACK, 0, 0, -.2, .075, .08, .24); ball(tail, DOG_WHITE, 0, -.01, -.44, .06, .065, .1);
+    // White blaze and collar ruff, the classic sheepdog markings.
+    ball(head, DOG_WHITE, 0, .1, .2, .045, .14, .05);
+    ball(dog, DOG_WHITE, 0, sitting ? .62 : .58, sitting ? .12 : .3, .24, .13, .2);
     dog.userData = { head, tail, legs, body, ears, eyes, jaw }; bake(body); bake(dog); bake(head); return dog;
+  }
+  // Village blacksmith beside a stone hearth; the hammer arm is animated by the scene.
+  function blacksmith() {
+    const root = new T.Group(), smith = new T.Group(); root.add(smith);
+    cylinder(smith, 0x4a3b33, .26, .62, 0, .82, 0, .34, 10);
+    cube(smith, 0x6b4a32, 0, .82, .2, .46, .62, .06);
+    ball(smith, 0xc89a78, 0, 1.36, 0, .2, .23, .2);
+    ball(smith, 0x5a4236, 0, 1.25, .12, .17, .1, .1);
+    ball(smith, 0x3a2e29, 0, 1.53, -.02, .21, .1, .21);
+    for (const side of [-1, 1]) { const leg = new T.Group(); leg.position.set(side * .14, .55, 0); smith.add(leg); cube(leg, 0x3c3a3a, 0, -.25, 0, .17, .5, .18); ball(leg, 0x2d2622, 0, -.47, .06, .13, .08, .19); bake(leg); }
+    const arm = new T.Group(); arm.position.set(.33, 1.1, 0); smith.add(arm);
+    cube(arm, 0x4a3b33, 0, -.2, 0, .14, .42, .14); ball(arm, 0xc89a78, 0, -.43, 0, .08);
+    cube(arm, 0x6b5440, 0, -.45, .2, .05, .05, .42); cube(arm, 0x55585c, 0, -.45, .42, .1, .14, .2);
+    const off = new T.Group(); off.position.set(-.33, 1.1, 0); off.rotation.x = -.6; smith.add(off); cube(off, 0x4a3b33, 0, -.2, 0, .14, .42, .14); ball(off, 0xc89a78, 0, -.43, 0, .08);
+    smith.position.set(0, 0, 0); smith.rotation.y = Math.PI;
+    const anvil = new T.Group(); anvil.position.set(.2, 0, -.62); root.add(anvil);
+    cube(anvil, 0x5d4a3a, 0, .22, 0, .42, .44, .42); cube(anvil, 0x3c3f44, 0, .52, 0, .6, .16, .26); cube(anvil, 0x34373b, .36, .55, 0, .2, .08, .14);
+    const hearth = new T.Group(); hearth.position.set(0, 0, 1.25); root.add(hearth);
+    cube(hearth, 0x7b7469, 0, .45, 0, 2.4, .9, 1.2); cube(hearth, 0x6b645b, 0, 1.6, .25, .7, 1.5, .6); cube(hearth, 0x3f2a22, 0, .93, -.1, 1.6, .06, .8);
+    const ember = mesh(hearth, box, mat(0xff8a3a, 0xff5a1a), 0, .97, -.1, 1.2, .05, .6);
+    const glow = new T.PointLight(0xff8a3a, 4, 7, 1.6); glow.position.set(0, 1.4, -.6); hearth.add(glow);
+    bake(smith); bake(anvil); bake(hearth);
+    root.userData = { arm, glow, ember, smith };
+    return root;
   }
   function farmer() {
     const actor = new T.Group(), legs = []; cylinder(actor, 0x647b70, .22, .55, 0, .8, 0, .3);
@@ -480,5 +541,5 @@ export function createModelKit() {
     const guardArm = new T.Group(); guardArm.position.set(-.29, .95, 0); actor.add(guardArm); cube(guardArm, 0x647b70, 0, -.2, 0, .13, .4, .13); ball(guardArm, 0xc5a07a, 0, -.4, .03, .08);
     actor.userData = { arm, guardArm, legs }; bake(actor); bake(arm); return actor;
   }
-  return { sheep, wolf, shiba, doghouse, farmer, environment, flashlight, sickle, supplements, dispose() { extraDisposers.forEach(dispose => dispose()); geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose()); textures.forEach(t => t.dispose()); } };
+  return { sheep, wolf, sheepdog, blacksmith, doghouse, farmer, environment, flashlight, sickle, supplements, dispose() { extraDisposers.forEach(dispose => dispose()); geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose()); textures.forEach(t => t.dispose()); } };
 }

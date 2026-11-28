@@ -10,7 +10,15 @@
 .daily-farm-tasks li>span{width:16px;flex:none;color:#d4bc80;text-align:center}
 .daily-farm-tasks li[data-done=true]>span,.daily-farm-tasks li small{color:#b4cc9b}
 .daily-farm-tasks li small{display:block;font-size:11px;margin-top:2px}
-@media(max-width:650px){.hud-tasks{left:15px;top:82px}}
+.daily-farm-tasks p,.pasture-warning{margin:9px 0;color:#ffd0a0;font-size:12px;line-height:1.5}
+.hud-pasture{position:absolute;left:28px;top:128px;padding:5px 9px;border-radius:6px;background:#402e23ed;color:#ffe0b4;font-size:11px}
+.pen-condition{display:grid;gap:5px;margin:12px 0;color:#eeddb2;font-size:13px}
+.pen-condition progress{width:100%;height:8px;accent-color:#bad090}
+.pen-condition small{color:#ffc297}
+.pve-pen-status{position:absolute;top:105px;left:24px;display:grid;gap:4px;padding:7px 10px;border-radius:7px;background:#172b21e8;color:#eee6cf;font-size:12px;pointer-events:none}
+.pve-pen-status[data-damaged=true],.pve-pen-status small{color:#ffc297}
+.quiet-farm .phase-curtain{padding:0 16px}
+@media(max-width:650px){.hud-tasks{left:15px;top:82px}.hud-pasture{left:15px;top:120px}.pve-pen-status{top:72px;left:12px;font-size:10px;max-width:22vw}}
 .quiet-settings{position:absolute;right:18px;top:22px;width:34px;height:34px;border:1px solid #d3bb7a44;border-radius:7px;background:#1a3027b0;color:#d9ceb3;pointer-events:auto;font-size:18px}.quiet-farm .fp-interact{bottom:70px;max-width:90vw}.quiet-farm .fp-target{top:calc(50% + 23px)}.quiet-farm .fp-target span{font-size:10px}.quiet-farm .fp-target strong{font-size:12px}
 .shop-modal{height:min(650px,calc(100dvh - 40px));display:flex;flex-direction:column;overflow:hidden!important}.shop-modal .modal-heading{flex-shrink:0}.shop-only{display:flex;flex-direction:column;min-height:0;flex:1}.shop-only .section-heading,.shop-only .shop-tabs{flex-shrink:0}.shop-modal .shop-scroll{height:auto!important;max-height:none!important;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;scrollbar-gutter:stable;align-content:start;grid-auto-rows:minmax(110px,auto)}
 .pve-pause{position:absolute;inset:0;z-index:10;display:grid;place-content:center;gap:25px;background:#0c241cdd;color:#e4d9b6;text-align:center}
@@ -20,3 +28,24 @@
 .pve-combat{position:absolute;inset:0;z-index:40;background:#283c39;overflow:hidden}.pve-scene,.pve-scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.pve-enemy{position:absolute;top:28px;left:50%;transform:translateX(-50%);width:min(340px,50vw);text-align:center;text-shadow:0 2px 8px #0008;color:#f0e3c6;font-size:14px}.pve-enemy>div{height:7px;background:#172a24;border:1px solid #d7c08733;border-radius:10px;margin:10px 0 4px;overflow:hidden}.pve-enemy i{display:block;height:100%;background:#c38c66;transition:width .15s}.pve-enemy span{font-size:10px}.pve-skill{position:absolute;top:105px;left:50%;transform:translateX(-50%);font-size:18px;color:#eed3a2;background:#132e25c9;padding:7px 14px;border-radius:7px;pointer-events:none}.pve-skill:empty{display:none}.pve-skill.windup{color:#f2c777}.pve-skill.strike{color:#ef9b86}.pve-controls{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:#132b24d9;border:1px solid #d2bf8933;padding:12px 18px;border-radius:12px;width:max-content;max-width:95%;backdrop-filter:blur(6px);text-align:center}.pve-buttons{display:flex;gap:7px}.pve-buttons button{background:#32513e;color:#e7dcc0;border:1px solid #adba8f55;border-radius:6px;padding:10px 12px;font-size:11px;touch-action:none}.pve-controls small{display:block;font-size:9px;color:#afc3a0;margin-top:8px}.pve-stamina{display:flex;gap:10px;align-items:center;justify-content:center;margin-bottom:10px;font-size:10px;color:#c3d3ad}.pve-stamina>div{width:150px;height:4px;background:#091e15}.pve-stamina i{display:block;height:100%;background:#acd3b2}.pve-move{position:absolute;bottom:130px;left:18px;display:flex;gap:4px}.pve-move button{width:36px;height:36px;background:#19352cbb;color:#dfd7b7;border:1px solid #a7b69366;border-radius:7px;touch-action:none}.pve-error{position:absolute;inset:0;display:grid;place-content:center;background:#17362d;z-index:10;padding:30px;color:#e8dab8}
 @media(pointer:fine){.pve-move{display:none}}
 @media(max-width:650px){.bag-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.bag-grid .item-art{max-height:55px}.pve-buttons{flex-wrap:wrap;justify-content:center}.pve-buttons button{padding:8px;font-size:10px}.pve-controls{padding:10px;width:94%}.pve-skill{font-size:13px;white-space:nowrap}.quiet-farm .hud-wallet{right:55px;gap:8px}.quiet-farm .hud-wallet>span{font-size:11px}.pve-enemy{top:75px}.pve-skill{top:135px}}
+
+/* Herding mini game, blacksmith and village orders */
+.herding-modal .modal{width:820px}
+.herding-game{display:grid;gap:10px}
+.herding-hud{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:#e8ce9c}
+.herding-hud span{color:#b8c3ab}
+.herding-canvas{width:100%;aspect-ratio:100/70;border-radius:8px;border:1px solid #d8b77733;background:#6f8f55;display:block}
+.herding-game .modal-copy{margin:4px 0}
+.blacksmith-panel{display:grid;gap:12px}
+.material-row{display:flex;flex-wrap:wrap;gap:8px}
+.material-row span{font-size:10px;padding:6px 9px;border:1px solid #d8b77733;border-radius:5px;color:#c8d1ba}
+.material-row b{color:var(--gold);margin-left:4px}
+.forge-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #ffffff12}
+.forge-row>div{display:grid;gap:4px}
+.forge-row strong{font-size:12px;color:#e6dcc0}
+.forge-row small{font-size:9px;color:#a9b59f}
+.forge-row .button{font-size:9px;padding:10px 12px;max-width:260px}
+.village-order{grid-column:1/-1;display:grid;gap:8px;padding:12px;border:1px solid #d8b77733;border-radius:6px;margin:6px 0}
+.village-order h3{font-size:11px;color:#e8ce9c}
+.village-order p{font-size:11px;color:#c8d1ba}
+.village-order small{font-size:9px;color:#a9b59f;line-height:1.8}

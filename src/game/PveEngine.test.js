@@ -68,7 +68,7 @@ test('dog cannot strike after a scan and PvE HP initialization is idempotent', (
   assert.equal(reduce(s, { type: 'PVE_DOG_HIT' }).combatHp, hp);
 });
 
-test('Shiba only assists active close combat during recovery and has a long cooldown', () => {
+test('Mực only assists active close combat during recovery and has a long cooldown', () => {
   let hits = 0; const e = new PveEngine({ dog: true, onDogHit: () => hits++ });
   e.player = { x: 0, z: 0 }; e.wolf = { x: 0, z: 1 };
   e.time = 10; e.stage = 'recover'; e.timer = 1; e.update(.01); assert.equal(hits, 0, 'no AFK dog attacks');
@@ -79,7 +79,7 @@ test('Shiba only assists active close combat during recovery and has a long cool
   e.player = { x: 0, z: 0 }; e.update(.01); assert.equal(hits, 2);
   e.time += DOG_ASSIST_INTERVAL; e.stage = 'recover'; e.timer = 1; e.update(.01); assert.equal(hits, 2, 'needs a fresh player attack');
 });
-test('Shiba deals chip damage and leaves the finishing blow to the player', () => {
+test('Mực deals chip damage and leaves the finishing blow to the player', () => {
   let s = reduce(reduce(fight(), { type: 'PVE_BEGIN' }), { type: 'DOG' });
   const before = s.combatHp; s = reduce(s, { type: 'PVE_DOG_HIT' }); assert.equal(s.combatHp, before - 2);
   s = { ...s, combat: { ...s.combat, wolfHp: 2 } }; s = reduce(s, { type: 'PVE_DOG_HIT' }); assert.equal(s.combatHp, 1);
@@ -116,6 +116,23 @@ test('every generated skill has a walkable escape, even at late-night pressure a
     }
   }
   assert.equal(patterns.size, 5);
+});
+test('a shockwave damages the pen once per cast only if the danger zone reaches a wall', () => {
+  const boundary = [{ x: 0, z: -5.5, w: 16, d: .3 }];
+  const hits = [];
+  const engine = new PveEngine({ type: 'alpha', day: 20, random: () => .5, penBoundary: boundary, onPenHit: amount => hits.push(amount) });
+  engine.player = { x: 0, z: 2 };
+  engine.choose();
+  assert.equal(engine.pattern, 'rings');
+  for (let frame = 0; frame < 50; frame++) engine.update(.04);
+  assert.deepEqual(hits, []);
+  engine.previous = ''; engine.player = { x: 0, z: -3 };
+  engine.choose();
+  assert.equal(engine.pattern, 'rings');
+  assert.ok(engine.safeSpot());
+  for (let frame = 0; frame < 50; frame++) engine.update(.04);
+  assert.equal(hits.length, 1);
+  assert.ok(hits[0] > 14);
 });
 test('wolf damage scales with nights and species while difficulty remains effective', () => {
   function hit(options) {

@@ -10,11 +10,12 @@ src/game/PhasePanels.jsx            FarmDayPhase, NightInvestigation, túi đồ
 src/game/FirstPersonScene.jsx        cảnh góc nhìn thứ nhất, chọn mục tiêu bằng E
 src/game/worldModels.js             mô hình và manh mối 3D, thần sói, thương nhân
 src/game/worldMath.js               va chạm, vùng tương tác, chuẩn hóa bàn phím
-src/game/BulletCombat.jsx           CombatPhase: Attack / Items / Call Dog
-src/canvas/CombatEngine.js          vòng Canvas bước cố định 60 Hz
-src/canvas/BulletPool.js            tái sử dụng 200 viên đạn
-src/canvas/PlayerHeart.js           di chuyển trái tim và giới hạn khung
-src/canvas/patterns/AttackPatterns.js 18 pattern, ba pattern cho mỗi loại sói
+src/game/PveEngine.js               PvE 3D: chiêu sói, né/đỡ, chó hỗ trợ
+src/game/PveCombat.jsx              CombatPhase 3D
+src/game/forge.js                   đồ rơi từ sói, thợ rèn, đơn hàng làng, len
+src/game/herding.js                 mini game lùa cừu (logic thuần, có test)
+src/game/HerdingGame.jsx            canvas mini game lùa cừu
+src/game/Blacksmith.jsx             bảng rèn đồ
 dev/combat.html                    fixture QA độc lập, không đụng bản lưu
 docs/state-example.json            ví dụ dữ liệu có thể serialize thành JSON
 ```
@@ -42,7 +43,8 @@ Các dữ liệu có thẩm quyền:
 - `Sheep`: `id`, `age` (`adult`/`baby`), `bornDay`, `penId`, `isSheared`.
 - `Wolf`: `id` duy nhất, `type`, `invadedDay`, `penId`, `evolution`, `hp`, `speed`, `damage`, `disguise`, `tells`, `dogDetect`, `evasion`, `eatRate`, `eatenProgress`, `patternPool`, `specialMechanic`.
 - `Inventory`: object `itemId -> số lượng nguyên`. `Items` là catalog tĩnh, chứa `id`, `price`, `shop`, mô tả và thuộc tính trang bị.
-- `Farm`: `divided`, `roof`, `weather`, `fed`, `nextSunny`.
+- `Farm`: `roof`, `weather`, `fed`, `nextSunny`, `pastureOpen`, `outside` (số cừu còn ngoài bãi), `integrity`.
+- `Player.forge`: `{ weapon, armor }`, cấp 0–5 do thợ rèn nâng. `Order`: đơn hàng làng của ngày.
 - `Dog`: `exhaustedThroughNight`, `lastScan`.
 - `Combat`: `wolfHp`, `wolfMaxHp`, `dogUsed`, `shieldAvailable`, `bleedTurns`, `lastStrike`.
 
@@ -56,10 +58,13 @@ Lưu cục bộ: khóa `under-the-wool-v3`. Tải được bản v2 và chuyển
 
 - Mỗi cừu lớn sống hết ngày tạo 1 xu, nếu đàn được ăn. Cừu con lớn khi `newDay - bornDay >= 2`, không tạo tiền sớm.
 - Ngày nắng tự có cỏ. Ngày mưa, một bó cỏ khô nuôi cả đàn trong một ngày; mái che loại bỏ nhu cầu đó. Nếu thiếu thức ăn thì không có thu nhập ngày đó.
-- Cạo lông tốn 1 năng lượng và 1 pin, giá pin 2 xu. Kiểm tra bộ phận khác tốn 1 năng lượng. Mỗi đêm khởi đầu có 2 năng lượng. Bia hồi 2, không vượt trần.
-- Thương nhân có mặt ngày đầu để giới thiệu trang bị, sau đó mỗi sáng có xác suất 35%. Mưa có xác suất 25%. Búp bê đã dùng bảo đảm sáng tiếp theo nắng.
-- Hàng rào chia A/B, đồng bộ vị trí con vật và cảnh 3D. Chó sủa khi vào chuồng có sói đánh hơi được; có thể yêu cầu kiểm tra lại. Sói con không tạo tín hiệu.
-- Sói thường/dại/trắng ăn một cừu/đêm; gầy và con tích lũy 0,5 để hai đêm ăn một; Alpha ăn hai. Khi có chia chuồng, chúng chỉ ăn cừu cùng chuồng.
+- Cạo lông tốn 1 năng lượng và 1 pin, giá pin 2 xu. Kiểm tra bộ phận khác tốn 1 năng lượng. Năng lượng mỗi đêm `energyForDay(day) = min(5, 3 + floor((day-1)/5))`: ngày 1–5 có 3, ngày 6–10 có 4, từ ngày 11 có 5. Bia hồi 2, không vượt trần.
+- Thương nhân ghé ban ngày các ngày lẻ (1, 3, 5…). Mưa có xác suất 25%. Búp bê đã dùng bảo đảm sáng tiếp theo nắng.
+- Chó chăn cừu Mực: H ban đêm để đánh hơi, báo **số** mùi sói trong chuồng (sói con không có mùi); sau đó nghỉ đến sáng, không hỗ trợ chiến đấu.
+- Mở cổng cho đàn ra bãi; muốn đóng cổng phải chơi mini game lùa cừu cùng Mực (60 giây). Về hết trong 30 giây thưởng 3 xu, chậm hơn thưởng 1 xu. Con còn ngoài bãi khi trời tối có thể mất (tối đa 1/2/3 theo độ khó).
+- Việc bắt buộc mỗi ngày: cho ăn, cắt cỏ khi nắng, và chỉ sửa chuồng khi độ bền dưới 60. Không còn bắt buộc phải tiêu tiền xây dựng.
+- Ngủ qua đêm hồi 30 HP.
+- Sói thường/dại/trắng ăn một cừu/đêm; gầy và con tích lũy 0,5 để hai đêm ăn một; Alpha ăn hai.
 - Thắng chỉ qua command `SELL` vào ban ngày khi có ít nhất 200 xu. Sói phải **vượt** 50% cừu thật mới thua, bằng 50% vẫn chưa thua. HP hết hoặc đàn không còn cừu cũng kết thúc lượt.
 
 ## 4. Spawner và tiến hóa
@@ -86,19 +91,13 @@ speed = baseSpeed * (1 + evolution * 0.1);
 
 Không có cừu thì không spawn. Sói cũ vẫn có mặt, được áp dụng tiến hóa của đêm hiện tại. Mỗi đêm 7, 14, 21… đặt `tells=[]`, `tell=null`, `hidden=true`. Mô hình không hiện móng, mắt đỏ, răng, sườn hay bụng khác lạ khi hidden. Cạo lông luôn xác định sói, kể cả sói trắng và trăng tròn. Hình bóng thần sói tăng theo `clamp((day-1)/14, 0, 1)` ở rìa rừng.
 
-## 5. Canvas combat và độ bền giáp
+## 5. Đồ rơi, thợ rèn và kinh tế phụ
 
-Canvas có tọa độ 400×400, khung chiến đấu vuông 280×280. `CombatEngine` dùng accumulator bước `1000/60 ms` để đạn không nhanh hơn trên màn 144 Hz. Mỗi lượt né dài 360 bước sau 24 bước chuẩn bị; random một pattern trong pool của loài khi bắt đầu lượt. Dừng chạy khi tab bị ẩn; dọn RAF/listener khi rời combat.
+Sói được vị thần rừng ban sức mạnh, tiến hóa mỗi 3 ngày (`tier`). Hạ sói rơi `wolfDrops`: luôn có nanh; da 55% + 8%/tier (Alpha luôn có); Tinh hoa thần chỉ khi tier ≥ 1, nhiều hơn ở tier cao, Alpha/Trắng luôn có 1. Thợ rèn (sân phía bắc, ban ngày) nâng vũ khí (+18%/cấp sát thương) và giáp da sói (−7%/cấp sát thương nhận), tối đa cấp 5. Từ cấp 3 cần Tinh hoa thần, nên muốn đồ mạnh phải hạ sói đã tiến hóa.
 
-```js
-pattern = getRandomPattern(wolf.patternPool);
-pattern(bulletPool, frame, BATTLE_BOX, wolf.speed);
-bulletPool.update(fixedDt, BATTLE_BOX);
-heart.update(fixedDt);
-if (bulletPool.checkCollision(heart).length && cooldownExpired) {
-  dispatch({ type: 'DAMAGE', amount: wolf.damage, bleed: isBleed });
-}
-```
+Ban ngày có thể cạo len từ cừu lớn (cần tông đơ, không tốn pin, mọc lại sau 3 ngày). Đêm đó con cừu trông như đã cạo, dễ lẫn với sói gầy. Mỗi ngày làng có một đơn hàng (cỏ khô, len, nanh hoặc da), phần thưởng tăng theo ngày.
+
+## 6. Độ bền giáp
 
 `absorbDamage()` dùng bản sao dữ liệu, không sửa Player cũ:
 
@@ -110,6 +109,6 @@ newHp = Math.max(0, oldHp - (incoming - absorbed));
 
 Chó chặn một đòn trước bước trừ giáp, tăng 20% sát thương trận hiện tại; `exhaustedThroughNight = day+1` nên đêm sau không giúp tìm sói. Đòn sói dại xuyên qua giáp gây chảy máu 3 lượt, mỗi lượt mất 2 HP. Sói trắng vẽ lớp sương trắng từ tâm ra ngoài sau khi đã vẽ đạn và trái tim. Pool gầy có 30% né được đòn Attack. Súng sát thương cao và vùng Critical rộng hơn nông cụ; phát bị né vẫn tốn đạn.
 
-## 6. Kiểm chứng
+## 7. Kiểm chứng
 
 `npm test`: luật GDD, điều kiện bán trại, ngưỡng 50%, trưởng thành, mưa/thức ăn, cooldown chó, giáp, đạn, trăng tròn, bảng spawn, 18 pattern và giới hạn va chạm/tương tác E. Mô hình 3D có kiểm tra geometry riêng. `dev/combat.html` cho phép thử từng loài bằng chính CombatPhase, không đọc/ghi localStorage.

@@ -40,12 +40,12 @@ test('UniKey changed key text or Process/229 keyup cannot leave movement held', 
   keys.add('ShiftLeft'); releaseGameKey(keys, { code: '', key: 'Shift', keyCode: 16 }); assert.equal(keys.size, 0);
 });
 
-test('doghouse blocks movement while seated Shiba remains reachable from the lane', () => {
+test('doghouse blocks movement while seated Mực remains reachable from the lane', () => {
   const obstacles = [...WALLS, ...OUTDOOR_WALLS];
   assert.equal(canStand(DOG_HOME.x, DOG_HOME.z, obstacles), false);
   assert.equal(canStand(DOG_SEAT.x, DOG_SEAT.z + 1, obstacles), true);
-  const target = { position: DOG_SEAT, height: .65, animal: { id: 'shiba' } };
-  assert.equal(interactionTarget({ x: DOG_SEAT.x, z: DOG_SEAT.z + 2, y: 1.65 }, { x: 0, y: -.5, z: -1 }, [target], obstacles)?.animal.id, 'shiba');
+  const target = { position: DOG_SEAT, height: .65, animal: { id: 'sheepdog' } };
+  assert.equal(interactionTarget({ x: DOG_SEAT.x, z: DOG_SEAT.z + 2, y: 1.65 }, { x: 0, y: -.5, z: -1 }, [target], obstacles)?.animal.id, 'sheepdog');
 });
 
 test('the barn doorway is walkable while planks and hay bales block the player', () => {
