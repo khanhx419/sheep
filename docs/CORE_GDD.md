@@ -3,7 +3,7 @@
 ## 1. Cấu trúc và các phase
 
 ```text
-src/App.jsx                         điều phối phase, modal, lưu game
+src/game/GameApp.jsx                điều phối phase, modal, lưu game
 src/game/rules.js                   reducer thuần, kinh tế, ngày/đêm, thắng/thua
 src/game/catalog.js                 Items, sáu loài Wolf, Spawner, tiến hóa, damage
 src/game/PhasePanels.jsx            FarmDayPhase, NightInvestigation, túi đồ, sổ tay
@@ -20,7 +20,7 @@ dev/combat.html                    fixture QA độc lập, không đụng bản
 docs/state-example.json            ví dụ dữ liệu có thể serialize thành JSON
 ```
 
-`useReducer(gameReducer)` là nguồn dữ liệu duy nhất cho luật chơi. React state cục bộ chỉ giữ góc nhìn giao diện, modal và nhịp thanh Attack; Three.js dùng ref cho camera, vị trí người chơi và mesh. Không đưa scene, mesh, DOM hoặc AudioContext vào bản lưu.
+`useReducer(gameReducer)` là nguồn dữ liệu duy nhất cho luật chơi. React state cục bộ chỉ giữ góc nhìn giao diện và modal; Three.js dùng ref cho camera, vị trí người chơi và mesh. Không đưa scene, mesh, DOM hoặc AudioContext vào bản lưu.
 
 Luồng:
 
@@ -32,7 +32,7 @@ NIGHT / DAWN --wolfCount > sheepCount * 0.5--> lose
 combat --HP bằng 0--> lose
 ```
 
-Phase `day` chứa FarmDayPhase; `night` chứa NightInvestigation và điều tra tại chỗ; `combat` dùng CombatPhase Canvas. Phase `reveal` phát hoạt ảnh xé lông/hú, không tiêu thêm tài nguyên. Phím E chọn lại mục tiêu tại thời điểm nhấn, dùng khoảng cách tới bề mặt và vùng cơ thể thay vì đòi raycast đúng một pixel. Có kiểm tra đường nhìn để không tương tác xuyên tường/hàng rào.
+Phase `day` chứa FarmDayPhase; `night` chứa NightInvestigation và điều tra tại chỗ; `combat` dùng cảnh 3D `PveCombat.jsx`. Phase `reveal` phát hoạt ảnh xé lông/hú, không tiêu thêm tài nguyên. Phím E chọn lại mục tiêu tại thời điểm nhấn, dùng khoảng cách tới bề mặt và vùng cơ thể thay vì đòi raycast đúng một pixel. Có kiểm tra đường nhìn để không tương tác xuyên tường/hàng rào.
 
 ## 2. Data model và backend
 
@@ -41,7 +41,7 @@ Các dữ liệu có thẩm quyền:
 - `Player`: `id`, `hp`, `maxHp`, `energy`, `maxEnergy`, `weapon`, `ammo`, `armor`, `damageBuff`.
 - `Armor`: `itemId`, `durability`, `maxDurability`.
 - `Sheep`: `id`, `age` (`adult`/`baby`), `bornDay`, `penId`, `isSheared`.
-- `Wolf`: `id` duy nhất, `type`, `invadedDay`, `penId`, `evolution`, `hp`, `speed`, `damage`, `disguise`, `tells`, `dogDetect`, `evasion`, `eatRate`, `eatenProgress`, `patternPool`, `specialMechanic`.
+- `Wolf`: `id` duy nhất, `type`, `invadedDay`, `penId`, `evolution`, `hp`, `speed`, `damage`, `disguise`, `tells`, `dogDetect`, `evasion`, `eatRate`, `eatenProgress`, `specialMechanic`.
 - `Inventory`: object `itemId -> số lượng nguyên`. `Items` là catalog tĩnh, chứa `id`, `price`, `shop`, mô tả và thuộc tính trang bị.
 - `Farm`: `roof`, `weather`, `fed`, `nextSunny`, `pastureOpen`, `outside` (số cừu còn ngoài bãi), `integrity`.
 - `Player.forge`: `{ weapon, armor }`, cấp 0–5 do thợ rèn nâng. `Order`: đơn hàng làng của ngày.
@@ -52,12 +52,12 @@ Các dữ liệu có thẩm quyền:
 
 Ánh xạ backend sau này: bảng `players`, `sheep`, `wolves`, `inventory_stacks(player_id,item_id,quantity)`, `farm_runs`, `combat_sessions`. Dùng `type` để tham chiếu catalog loài và `itemId` để tham chiếu catalog vật phẩm. Các command phù hợp endpoint gồm `BUY`, `USE`, `NIGHT`, `CHECK`, `STRIKE`, `DAMAGE`, `DAWN`, `SELL`. Backend cần tự tính giá, RNG, HP, nguồn thu và tỉ lệ sói; không tin các bản sao UI hay sát thương do client tự gửi.
 
-Lưu cục bộ: khóa `under-the-wool-v3`. Tải được bản v2 và chuyển tiền, HP, đàn cừu, ngày sang một buổi sáng theo GDD mới. Bản v2 vẫn nằm ở khóa cũ. Phiên bản mới không còn tự thắng sau 5 đêm. Vị trí camera và những viên đạn đang bay không được lưu; tải lại giữa combat sẽ trở về nhịp Attack, giữ HP/giáp/đạn và hỗ trợ chó đã dùng.
+Lưu cục bộ: khóa `under-the-wool-v3`. Tải được bản v2 và chuyển tiền, HP, đàn cừu, ngày sang một buổi sáng theo GDD mới. Bản v2 vẫn nằm ở khóa cũ. Phiên bản mới không còn tự thắng sau 5 đêm. Vị trí camera và những viên đạn đang bay không được lưu; tải lại giữa combat sẽ bắt đầu lại nhịp trận đấu, giữ HP/giáp/đạn và hỗ trợ chó đã dùng.
 
 ## 3. Kinh tế và sinh tồn
 
 - Mỗi cừu lớn sống hết ngày tạo 1 xu, nếu đàn được ăn. Cừu con lớn khi `newDay - bornDay >= 2`, không tạo tiền sớm.
-- Ngày nắng tự có cỏ. Ngày mưa, một bó cỏ khô nuôi cả đàn trong một ngày; mái che loại bỏ nhu cầu đó. Nếu thiếu thức ăn thì không có thu nhập ngày đó.
+- Mỗi sáng cừu mất 65 độ no. Mở cổng khi trời khô thì gặm cỏ +4 mỗi giây; một bó cỏ khô đưa cả đàn lên 100. Mọi con phải đạt 70 độ no khi vào đêm mới có thu nhập. Mái che không thay thức ăn, chỉ giảm 8 sát thương sét đánh chuồng.
 - Cạo lông tốn 1 năng lượng và 1 pin, giá pin 2 xu. Kiểm tra bộ phận khác tốn 1 năng lượng. Năng lượng mỗi đêm `energyForDay(day) = min(5, 3 + floor((day-1)/5))`: ngày 1–5 có 3, ngày 6–10 có 4, từ ngày 11 có 5. Bia hồi 2, không vượt trần.
 - Thương nhân ghé ban ngày các ngày lẻ (1, 3, 5…). Mưa có xác suất 25%. Búp bê đã dùng bảo đảm sáng tiếp theo nắng.
 - Chó chăn cừu Mực: H ban đêm để đánh hơi, báo **số** mùi sói trong chuồng (sói con không có mùi); sau đó nghỉ đến sáng, không hỗ trợ chiến đấu.
@@ -107,8 +107,16 @@ newDurability = oldDurability - absorbed;
 newHp = Math.max(0, oldHp - (incoming - absorbed));
 ```
 
-Chó chặn một đòn trước bước trừ giáp, tăng 20% sát thương trận hiện tại; `exhaustedThroughNight = day+1` nên đêm sau không giúp tìm sói. Đòn sói dại xuyên qua giáp gây chảy máu 3 lượt, mỗi lượt mất 2 HP. Sói trắng vẽ lớp sương trắng từ tâm ra ngoài sau khi đã vẽ đạn và trái tim. Pool gầy có 30% né được đòn Attack. Súng sát thương cao và vùng Critical rộng hơn nông cụ; phát bị né vẫn tốn đạn.
+Chó chặn một đòn trước bước trừ giáp, tăng 5% sát thương trận hiện tại. Đi kiểm tra chuồng đặt `exhaustedThroughNight = day` nên chó nghỉ hết đêm đó, sáng hôm sau hồi phục. Đòn sói dại xuyên qua giáp gây chảy máu 3 lượt, mỗi lượt mất 2 HP. Sương trắng của sói trắng (`whiteout`) chưa được làm trong trận PvE. Sói gầy có 30% né được đòn đánh. Súng sát thương cao hơn nông cụ; phát bị né vẫn tốn đạn.
 
-## 7. Kiểm chứng
+## 7. Nhịp chiến đấu PvE
 
-`npm test`: luật GDD, điều kiện bán trại, ngưỡng 50%, trưởng thành, mưa/thức ăn, cooldown chó, giáp, đạn, trăng tròn, bảng spawn, 18 pattern và giới hạn va chạm/tương tác E. Mô hình 3D có kiểm tra geometry riêng. `dev/combat.html` cho phép thử từng loài bằng chính CombatPhase, không đọc/ghi localStorage.
+Hằng số nằm ở đầu `PveEngine.js`. Sói lần lượt qua các trạng thái `wait → windup → strike → recover`, thêm `stagger` (choáng) và `roar` (gầm).
+
+- Chuỗi ba đòn: bấm J đúng nhịp để nối đòn, đòn thứ ba đẩy lùi sói. Bấm quá sớm làm đứt chuỗi và chậm thêm 0,35 giây.
+- Thanh choáng 100 điểm: đòn thường 11, súng 18, đòn kết 28, phản đòn nhân 1,6; đỡ hoàn hảo cộng 35. Đầy thì sói choáng 1,8 giây và mất chiêu đang ra.
+- Dưới nửa máu, sói gầm một lần rồi tăng nhịp 1,18 lần.
+
+## 8. Kiểm chứng
+
+`npm test`: luật GDD, điều kiện bán trại, ngưỡng 50%, trưởng thành, mưa/thức ăn, cooldown chó, giáp, đạn, trăng tròn, bảng spawn, chiêu sói PvE, bùa, lùa cừu, bản dịch và giới hạn va chạm/tương tác E. Mô hình 3D có kiểm tra geometry riêng. `dev/combat.html` cho phép thử từng loài bằng chính `PveCombat.jsx`, không đọc/ghi localStorage.

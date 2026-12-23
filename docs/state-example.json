@@ -8,18 +8,30 @@
     "targetGold": 200,
     "nextId": 9,
     "player": {
+      "clipperUses": 0,
+      "toolBonus": 0,
+      "charmDamageBuff": 1,
+      "speedBuff": 1,
+      "wardCharges": 0,
+      "ownsGun": false,
       "id": "player",
       "hp": 100,
       "maxHp": 100,
-      "energy": 2,
-      "maxEnergy": 2,
+      "energy": 3,
+      "maxEnergy": 3,
       "weapon": "tool",
       "ammo": 0,
       "armor": null,
-      "damageBuff": 1
+      "damageBuff": 1,
+      "forge": {
+        "weapon": 0,
+        "armor": 0
+      }
     },
     "flock": [
       {
+        "hunger": 100,
+        "hp": 100,
         "id": "sheep-1",
         "age": "adult",
         "bornDay": 1,
@@ -27,6 +39,8 @@
         "isSheared": false
       },
       {
+        "hunger": 100,
+        "hp": 100,
         "id": "sheep-2",
         "age": "adult",
         "bornDay": 1,
@@ -34,6 +48,8 @@
         "isSheared": false
       },
       {
+        "hunger": 100,
+        "hp": 100,
         "id": "sheep-3",
         "age": "adult",
         "bornDay": 1,
@@ -41,6 +57,8 @@
         "isSheared": false
       },
       {
+        "hunger": 100,
+        "hp": 100,
         "id": "sheep-4",
         "age": "adult",
         "bornDay": 1,
@@ -48,6 +66,8 @@
         "isSheared": false
       },
       {
+        "hunger": 100,
+        "hp": 100,
         "id": "sheep-5",
         "age": "adult",
         "bornDay": 1,
@@ -55,6 +75,8 @@
         "isSheared": false
       },
       {
+        "hunger": 100,
+        "hp": 100,
         "id": "sheep-6",
         "age": "adult",
         "bornDay": 1,
@@ -62,6 +84,8 @@
         "isSheared": false
       },
       {
+        "hunger": 100,
+        "hp": 100,
         "id": "sheep-7",
         "age": "baby",
         "bornDay": 1,
@@ -69,6 +93,8 @@
         "isSheared": false
       },
       {
+        "hunger": 100,
+        "hp": 100,
         "id": "sheep-8",
         "age": "baby",
         "bornDay": 1,
@@ -82,13 +108,25 @@
     "combat": null,
     "defeated": 0,
     "farm": {
-      "divided": false,
+      "outside": 0,
+      "fenceLevel": 0,
+      "expansion": 0,
+      "upgradedDay": 0,
+      "pastureOpen": false,
+      "grassCut": 0,
+      "nextRain": false,
       "roof": false,
       "fed": true,
       "weather": "sunny",
-      "nextSunny": false
+      "nextSunny": false,
+      "storedHay": 0,
+      "divided": false,
+      "integrity": 100,
+      "capacity": 8,
+      "cutPatches": []
     },
     "inventory": {
+      "clipper": 1,
       "hay": 0,
       "battery": 2,
       "sunDoll": 0,
@@ -106,12 +144,25 @@
     },
     "report": "Bạn mua Trại Sương để kiếm 200 xu cưới vợ. Chủ cũ để lại cuốn sổ về bầy sói được một vị thần trong rừng ban nhận thức.",
     "log": [],
+    "magic": {
+      "lastWeighedDay": 0,
+      "sequence": 0,
+      "ritual": null
+    },
+    "order": {
+      "id": "order-1",
+      "item": "fang",
+      "need": 1,
+      "reward": 8,
+      "text": "Giao 1 nanh sói cho thầy lang làm bùa",
+      "done": false
+    },
+    "difficulty": "normal",
     "hp": 100,
     "sheep": 8,
-    "fence": 0,
     "combatHp": null,
     "combatDog": false,
-    "energy": 2,
+    "energy": 3,
     "fullMoon": false,
     "deityStage": 0
   },
@@ -131,11 +182,6 @@
       "dogDetect": true,
       "eatRate": 2,
       "evasion": 0,
-      "patternPool": [
-        "alphaWalls",
-        "alphaRings",
-        "alphaMarch"
-      ],
       "clue": "Bụng lớn bất thường dưới bộ lông.",
       "mechanic": "Một đêm ăn 2 cừu. Máu nhiều, đạn chậm.",
       "speciesName": "Sói Alpha",
@@ -143,7 +189,7 @@
       "evolution": 2,
       "hidden": false,
       "wolf": true,
-      "penId": 1,
+      "penId": 0,
       "invadedDay": 8,
       "eatenProgress": 0,
       "checked": [],
@@ -151,32 +197,26 @@
     },
     {
       "id": "wolf-8-1",
-      "name": "Sói Alpha",
+      "name": "Sói trắng",
       "minNight": 8,
-      "hp": 104,
-      "speed": 0.9,
-      "damage": 12,
+      "hp": 56,
+      "speed": 1.32,
+      "damage": 8,
       "disguise": "adult",
-      "tell": "body",
-      "tells": [
-        "body"
-      ],
+      "tell": null,
+      "tells": [],
       "dogDetect": true,
-      "eatRate": 2,
+      "eatRate": 1,
       "evasion": 0,
-      "patternPool": [
-        "alphaWalls",
-        "alphaRings",
-        "alphaMarch"
-      ],
-      "clue": "Bụng lớn bất thường dưới bộ lông.",
-      "mechanic": "Một đêm ăn 2 cừu. Máu nhiều, đạn chậm.",
-      "speciesName": "Sói Alpha",
-      "type": "alpha",
+      "specialMechanic": "whiteout",
+      "clue": "Ngụy trang hoàn hảo; phải cạo lông để xác định.",
+      "mechanic": "Sương trắng che từ giữa màn hình ra ngoài khi né đạn.",
+      "speciesName": "Sói trắng",
+      "type": "white",
       "evolution": 2,
       "hidden": false,
       "wolf": true,
-      "penId": 1,
+      "penId": 0,
       "invadedDay": 8,
       "eatenProgress": 0,
       "checked": [],

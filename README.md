@@ -63,13 +63,14 @@ node --test src/game/*.test.js
 - Cừu lớn: 1 xu/ngày khi đạt 70 độ no; cừu con: 2 ngày lớn, chưa sinh tiền. Ngày mưa cần cỏ khô để đàn đủ no.
 - Cửa hàng ban ngày có cỏ khô, pin, tông đơ, búp bê cầu nắng và cừu giống. Người bán ở sân, đến gần nhấn E để mở hàng; bán cả vũ khí, đạn, giáp, sửa giáp, bia và vật phẩm buff. Nâng cấp hàng rào, sức chứa và mái che nằm trong sinh hoạt, tối đa một công trình/ngày.
 - Sáu loài: thường/dại từ đêm 1; con/gầy từ đêm 4; Alpha/trắng từ đêm 8. Móng, mắt/dãi, răng, sườn và bụng hiển thị trên mô hình. Chó không nhận ra sói con. Sói trắng ngụy trang hoàn hảo.
-- Sói mạnh thêm mỗi 3 đêm, chọn ngẫu nhiên kỹ năng PvE theo loài và tăng áp lực trong trận với giới hạn mật độ. Dại gây chảy máu, gầy né 30%, Alpha ăn 2 cừu, sói trắng che sương từ giữa ra ngoài. Gầy/con tích lũy 0,5 cừu mỗi đêm.
+- Sói mạnh thêm mỗi 3 đêm, chọn ngẫu nhiên kỹ năng PvE theo loài và tăng áp lực trong trận với giới hạn mật độ. Dại gây chảy máu, gầy né 30%, Alpha ăn 2 cừu. Gầy/con tích lũy 0,5 cừu mỗi đêm.
 - Trăng tròn mỗi 7 đêm: mọi dấu hiệu bị ẩn, có tiếng hú; cạo lông vẫn xác định được sói.
 - Sói bỏ sót ở lại và tiếp tục ăn cừu. Thua khi số sói **vượt** 50% cừu thật, khi hết cừu hoặc khi HP về 0. Đủ 200 xu phải bấm Bán trang trại vào ban ngày để thắng.
 - Sổ tay chủ cũ có ngay từ đầu với toàn bộ loài/cơ chế. Thần Sói bằng sương hiện dần ở rìa rừng theo ngày sinh tồn.
 
 ## Kiến trúc và ví dụ dữ liệu
 
+- [Hướng dẫn làm việc với code](CLAUDE.md) · [Trạng thái và việc tiếp theo](docs/STATUS.md) · [Quy trình làm hình và Blender](docs/ART_PIPELINE.md)
 - [Core GDD, cấu trúc React, state và thuật toán](docs/CORE_GDD.md)
 - [JSON Player, Sheep, Wolf, Inventory và một lượt chơi](docs/state-example.json)
 - [Các prompt hình minh họa đã tạo](public/assets/art/PROMPTS.md)
